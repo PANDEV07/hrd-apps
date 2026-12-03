@@ -11,6 +11,7 @@ import {
   Lock,
   Mail,
   ShieldCheck,
+  User,
   UserCheck,
 } from "lucide-react";
 
@@ -201,9 +202,32 @@ export function LoginView({
           {/* Quick Demo Accounts */}
           <div className="mt-7 pt-6 border-t border-slate-200">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-              Quick Demo Access
+              Quick Demo Access (3 Roles)
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setEmail("nadia@perusahaan.id");
+                  setPassword("karyawan123");
+                  performLogin("nadia@perusahaan.id", "karyawan123");
+                }}
+                className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 text-left transition cursor-pointer"
+              >
+                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <User className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    Staff (Nadia)
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">
+                    Regular Staff
+                  </p>
+                </div>
+              </button>
+
               <button
                 type="button"
                 disabled={loading}
@@ -212,17 +236,17 @@ export function LoginView({
                   setPassword("karyawan123");
                   performLogin("budi@perusahaan.id", "karyawan123");
                 }}
-                className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 text-left transition cursor-pointer"
+                className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-sky-300 hover:bg-sky-50/50 text-left transition cursor-pointer"
               >
-                <div className="w-9 h-9 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
                   <UserCheck className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900 truncate">
-                    Employee (Budi)
+                    Manager (Budi)
                   </p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    budi@perusahaan.id
+                  <p className="text-[10px] text-slate-500 truncate">
+                    Team Approver
                   </p>
                 </div>
               </button>
@@ -235,17 +259,17 @@ export function LoginView({
                   setPassword("hrd12345");
                   performLogin("hrd@perusahaan.id", "hrd12345");
                 }}
-                className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 text-left transition cursor-pointer"
+                className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 text-left transition cursor-pointer"
               >
-                <div className="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900 truncate">
                     HR Admin (Siti)
                   </p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    hrd@perusahaan.id
+                  <p className="text-[10px] text-slate-500 truncate">
+                    Full HR Access
                   </p>
                 </div>
               </button>
