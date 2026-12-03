@@ -210,6 +210,14 @@ async function main() {
     `;
   }
 
+  await sql`
+    UPDATE announcements
+    SET
+      title = 'Welcome to the Online HR Portal',
+      content = 'Daily attendance, leave requests, sick leave, permissions, overtime, attendance corrections, and monthly payslips are now available directly in this portal.'
+    WHERE title = 'Selamat Datang di Portal HRD Online'
+  `;
+
   console.log("Inisialisasi & migrasi payroll Neon Postgres selesai!");
 }
 
