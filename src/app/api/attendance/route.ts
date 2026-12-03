@@ -99,7 +99,7 @@ export async function GET(request: Request) {
         LEFT JOIN users mgr ON mgr.id = u.manager_id
         LEFT JOIN users map ON map.id = a.manager_approved_by
         LEFT JOIN users ap ON ap.id = a.approved_by
-        WHERE u.manager_id = ${user.id}
+        WHERE (u.manager_id = ${user.id} OR mgr.manager_id = ${user.id})
           AND TO_CHAR(a.work_date, 'YYYY-MM') = ${month}
         ORDER BY
           CASE

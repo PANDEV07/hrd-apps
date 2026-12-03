@@ -37,7 +37,8 @@ export async function PATCH(
         r.*,
         TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date_str,
         u.manager_id AS requester_manager_id,
-        m.name AS requester_manager_name
+        m.name AS requester_manager_name,
+        m.manager_id AS requester_grand_manager_id
       FROM hr_requests r
       JOIN users u ON u.id = r.user_id
       LEFT JOIN users m ON m.id = u.manager_id
@@ -56,6 +57,7 @@ export async function PATCH(
       user_id: number;
       requester_manager_id: number | null;
       requester_manager_name: string | null;
+      requester_grand_manager_id: number | null;
       request_type: string;
       sub_category: string | null;
       start_date_str: string;
@@ -102,7 +104,9 @@ export async function PATCH(
       return NextResponse.json({ error: "Invalid action." }, { status: 400 });
     }
 
-    const isDirectManager = existing.requester_manager_id === user.id;
+    const isDirectManager =
+      existing.requester_manager_id === user.id ||
+      existing.requester_grand_manager_id === user.id;
     const isHrd = user.role === "hrd";
 
     // =========================================================================

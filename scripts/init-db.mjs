@@ -225,21 +225,284 @@ async function main() {
       updated_at = NOW()
   `;
 
-  const [{ total }] = await sql`SELECT COUNT(*)::int AS total FROM users`;
-  if (total === 0) {
-    const hrdPass = hashPassword("hrd12345");
-    const empPass = hashPassword("karyawan123");
+  // Clean up old generic tech-company demo users if present so the hospitality org chart is clean
+  await sql`
+    DELETE FROM users
+    WHERE employee_code IN ('EMP-001', 'EMP-002', 'EMP-003')
+      AND email IN ('budi@perusahaan.id', 'nadia@perusahaan.id', 'dimas@perusahaan.id')
+  `;
+
+  // Ensure exact 14 hospitality department users exist (excluding Corporate Owner, General Manager, Trainee):
+  // - Human Resources: 1 HRD Manager, 1 HRD Staff
+  // - Front Office: 1 Manager, 1 SPV, 2 Staff (Front Desk Attendant)
+  // - Food & Beverage: 1 Manager, 1 SPV, 2 Staff (Waiter)
+  // - Housekeeping: 1 Manager, 1 SPV, 2 Staff (Room Attendant)
+  const hrdPass = hashPassword("hrd12345");
+  const empPass = hashPassword("karyawan123");
+
+  const departmentUsers = [
+    // Human Resources (2)
+    {
+      code: "HRD-001",
+      name: "Siti Rahmawati",
+      email: "hrd@perusahaan.id",
+      pass: hrdPass,
+      role: "hrd",
+      dept: "Human Resources",
+      pos: "HRD Manager",
+      quota: 12,
+      used: 2,
+      base: 10500000,
+      allow: 1500000,
+      ot: 55000,
+      late: 25000,
+      managerCode: null,
+    },
+    {
+      code: "HRD-002",
+      name: "Rina Oktaviani",
+      email: "hrd.staff@perusahaan.id",
+      pass: hrdPass,
+      role: "hrd",
+      dept: "Human Resources",
+      pos: "HRD Staff",
+      quota: 12,
+      used: 1,
+      base: 6000000,
+      allow: 750000,
+      ot: 40000,
+      late: 25000,
+      managerCode: "HRD-001",
+    },
+
+    // Front Office (1 Manager, 1 SPV, 2 Staff)
+    {
+      code: "FO-MGR-01",
+      name: "Budi Santoso",
+      email: "fo.manager@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Front Office",
+      pos: "Front Office Manager",
+      quota: 12,
+      used: 2,
+      base: 9500000,
+      allow: 1250000,
+      ot: 50000,
+      late: 25000,
+      managerCode: null,
+    },
+    {
+      code: "FO-SPV-01",
+      name: "Rizky Mahendra",
+      email: "fo.spv@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Front Office",
+      pos: "Front Office Supervisor",
+      quota: 12,
+      used: 1,
+      base: 6800000,
+      allow: 850000,
+      ot: 42000,
+      late: 25000,
+      managerCode: "FO-MGR-01",
+    },
+    {
+      code: "FO-STF-01",
+      name: "Nadia Kusuma",
+      email: "fo.staff1@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Front Office",
+      pos: "Front Desk Attendant",
+      quota: 12,
+      used: 1,
+      base: 5200000,
+      allow: 600000,
+      ot: 35000,
+      late: 25000,
+      managerCode: "FO-SPV-01",
+    },
+    {
+      code: "FO-STF-02",
+      name: "Ayu Lestari",
+      email: "fo.staff2@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Front Office",
+      pos: "Front Desk Attendant",
+      quota: 12,
+      used: 0,
+      base: 5200000,
+      allow: 600000,
+      ot: 35000,
+      late: 25000,
+      managerCode: "FO-SPV-01",
+    },
+
+    // Food & Beverage (1 Manager, 1 SPV, 2 Staff)
+    {
+      code: "FB-MGR-01",
+      name: "Hendra Wijaya",
+      email: "fb.manager@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Food & Beverage",
+      pos: "F&B Manager",
+      quota: 12,
+      used: 1,
+      base: 9500000,
+      allow: 1250000,
+      ot: 50000,
+      late: 25000,
+      managerCode: null,
+    },
+    {
+      code: "FB-SPV-01",
+      name: "Dewi Kartika",
+      email: "fb.spv@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Food & Beverage",
+      pos: "F&B Supervisor",
+      quota: 12,
+      used: 1,
+      base: 6800000,
+      allow: 850000,
+      ot: 42000,
+      late: 25000,
+      managerCode: "FB-MGR-01",
+    },
+    {
+      code: "FB-STF-01",
+      name: "Dimas Pratama",
+      email: "fb.staff1@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Food & Beverage",
+      pos: "Waiter",
+      quota: 12,
+      used: 0,
+      base: 5000000,
+      allow: 550000,
+      ot: 35000,
+      late: 25000,
+      managerCode: "FB-SPV-01",
+    },
+    {
+      code: "FB-STF-02",
+      name: "Putri Maharani",
+      email: "fb.staff2@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Food & Beverage",
+      pos: "Waiter",
+      quota: 12,
+      used: 2,
+      base: 5000000,
+      allow: 550000,
+      ot: 35000,
+      late: 25000,
+      managerCode: "FB-SPV-01",
+    },
+
+    // Housekeeping (1 Manager, 1 SPV, 2 Staff)
+    {
+      code: "HK-MGR-01",
+      name: "Agus Setiawan",
+      email: "hk.manager@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Housekeeping",
+      pos: "Executive Housekeeper",
+      quota: 12,
+      used: 2,
+      base: 9500000,
+      allow: 1250000,
+      ot: 50000,
+      late: 25000,
+      managerCode: null,
+    },
+    {
+      code: "HK-SPV-01",
+      name: "Yuni Astuti",
+      email: "hk.spv@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Housekeeping",
+      pos: "Housekeeping Supervisor",
+      quota: 12,
+      used: 1,
+      base: 6800000,
+      allow: 850000,
+      ot: 42000,
+      late: 25000,
+      managerCode: "HK-MGR-01",
+    },
+    {
+      code: "HK-STF-01",
+      name: "Fajar Nugroho",
+      email: "hk.staff1@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Housekeeping",
+      pos: "Room Attendant",
+      quota: 12,
+      used: 0,
+      base: 5000000,
+      allow: 550000,
+      ot: 35000,
+      late: 25000,
+      managerCode: "HK-SPV-01",
+    },
+    {
+      code: "HK-STF-02",
+      name: "Lina Marlina",
+      email: "hk.staff2@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Housekeeping",
+      pos: "Room Attendant",
+      quota: 12,
+      used: 1,
+      base: 5000000,
+      allow: 550000,
+      ot: 35000,
+      late: 25000,
+      managerCode: "HK-SPV-01",
+    },
+  ];
+
+  for (const u of departmentUsers) {
     await sql`
       INSERT INTO users (
         employee_code, name, email, password_hash, role, department, position,
         annual_leave_quota, annual_leave_used, base_salary, allowance, overtime_rate_per_hour, late_penalty_per_day
       )
-      VALUES
-        ('HRD-001', 'Siti Rahmawati', 'hrd@perusahaan.id', ${hrdPass}, 'hrd', 'Human Resources', 'HRD Manager', 12, 2, 9500000, 1500000, 55000, 25000),
-        ('EMP-001', 'Budi Santoso', 'budi@perusahaan.id', ${empPass}, 'employee', 'Engineering', 'Software Engineer', 12, 3, 8000000, 1000000, 50000, 25000),
-        ('EMP-002', 'Nadia Kusuma', 'nadia@perusahaan.id', ${empPass}, 'employee', 'Product & Design', 'UI/UX Designer', 12, 1, 7000000, 800000, 45000, 25000),
-        ('EMP-003', 'Dimas Pratama', 'dimas@perusahaan.id', ${empPass}, 'employee', 'Finance', 'Finance Analyst', 12, 0, 6500000, 750000, 40000, 25000)
+      VALUES (
+        ${u.code}, ${u.name}, ${u.email}, ${u.pass}, ${u.role}, ${u.dept}, ${u.pos},
+        ${u.quota}, ${u.used}, ${u.base}, ${u.allow}, ${u.ot}, ${u.late}
+      )
+      ON CONFLICT (employee_code) DO UPDATE SET
+        name = EXCLUDED.name,
+        department = EXCLUDED.department,
+        position = EXCLUDED.position,
+        role = EXCLUDED.role,
+        is_active = TRUE
     `;
+  }
+
+  // Link org hierarchy (Manager -> SPV -> Staff)
+  const seededRows = await sql`SELECT id, employee_code FROM users`;
+  const idByCode = new Map(seededRows.map((r) => [r.employee_code, r.id]));
+
+  for (const u of departmentUsers) {
+    const userId = idByCode.get(u.code);
+    const mgrId = u.managerCode ? idByCode.get(u.managerCode) ?? null : null;
+    if (userId) {
+      await sql`UPDATE users SET manager_id = ${mgrId} WHERE id = ${userId}`;
+    }
   }
 
   await sql`
@@ -250,87 +513,61 @@ async function main() {
     WHERE title = 'Selamat Datang di Portal HRD Online'
   `;
 
-  // Assign default org reporting line for demo users if no manager is assigned yet
-  const [{ assignedCount }] = await sql`
-    SELECT COUNT(*)::int AS "assignedCount" FROM users WHERE manager_id IS NOT NULL
+  // Ensure demo payrolls (2026-11 Paid & 2026-12 Published) exist for every active employee
+  const allUsers = await sql`
+    SELECT id, employee_code, base_salary, allowance, overtime_rate_per_hour, late_penalty_per_day
+    FROM users
+    WHERE is_active = TRUE
   `;
-  if (assignedCount === 0) {
-    const hrdRows = await sql`SELECT id FROM users WHERE employee_code = 'HRD-001' LIMIT 1`;
-    const emp1Rows = await sql`SELECT id FROM users WHERE employee_code = 'EMP-001' LIMIT 1`;
-    const hrdId = hrdRows[0]?.id;
-    const emp1Id = emp1Rows[0]?.id;
-    if (hrdId && emp1Id) {
-      // HRD-001 (Siti) -> EMP-001 (Budi, Engineering Lead) -> EMP-002 (Nadia) & EMP-003 (Dimas)
-      await sql`UPDATE users SET manager_id = ${hrdId} WHERE id = ${emp1Id}`;
+  const hrd = allUsers.find((u) => u.employee_code === "HRD-001") ?? allUsers[0];
+  const generatedBy = hrd?.id ?? null;
+
+  const demoPeriods = [
+    {
+      month: "2026-11",
+      status: "paid",
+      presentDays: 21,
+      otHours: 4,
+      bonus: 500000,
+      lateCount: 0,
+      note: "Transferred via BCA payroll batch (November 2026)",
+    },
+    {
+      month: "2026-12",
+      status: "published",
+      presentDays: 22,
+      otHours: 3.5,
+      bonus: 750000,
+      lateCount: 1,
+      note: "Year-end performance bonus included",
+    },
+  ];
+
+  for (const u of allUsers) {
+    for (const p of demoPeriods) {
+      const base = Number(u.base_salary || 5000000);
+      const allow = Number(u.allowance || 500000);
+      const otPay = Math.round(p.otHours * Number(u.overtime_rate_per_hour || 35000));
+      const lateDed = p.lateCount * Number(u.late_penalty_per_day || 25000);
+      const bpjsDed = Math.round(base * 0.03);
+      const net = Math.max(0, base + allow + otPay + p.bonus - lateDed - bpjsDed);
+
       await sql`
-        UPDATE users SET manager_id = ${emp1Id}
-        WHERE employee_code IN ('EMP-002', 'EMP-003') AND manager_id IS NULL
+        INSERT INTO payrolls (
+          user_id, period_month, base_salary, allowance, overtime_hours, overtime_pay,
+          bonus, late_count, late_deduction, bpjs_deduction, other_deduction,
+          net_salary, present_days, status, note, generated_by, published_at
+        )
+        VALUES (
+          ${u.id}, ${p.month}, ${base}, ${allow}, ${p.otHours}, ${otPay},
+          ${p.bonus}, ${p.lateCount}, ${lateDed}, ${bpjsDed}, 0,
+          ${net}, ${p.presentDays}, ${p.status}, ${p.note}, ${generatedBy}, NOW()
+        )
+        ON CONFLICT (user_id, period_month) DO NOTHING
       `;
-    } else if (hrdId) {
-      await sql`UPDATE users SET manager_id = ${hrdId} WHERE id <> ${hrdId} AND manager_id IS NULL`;
     }
   }
-
-  // Seed demo payrolls (Published & Paid) if payrolls table is empty so PDF download can be tested right away
-  const [{ total: payrollTotal }] = await sql`
-    SELECT COUNT(*)::int AS total FROM payrolls
-  `;
-  if (payrollTotal === 0) {
-    const allUsers = await sql`
-      SELECT id, employee_code, base_salary, allowance, overtime_rate_per_hour, late_penalty_per_day
-      FROM users
-      WHERE is_active = TRUE
-    `;
-    const hrd = allUsers.find((u) => u.employee_code === "HRD-001") ?? allUsers[0];
-    const generatedBy = hrd?.id ?? null;
-
-    const demoPeriods = [
-      {
-        month: "2026-11",
-        status: "paid",
-        presentDays: 21,
-        otHours: 4,
-        bonus: 500000,
-        lateCount: 0,
-        note: "Transferred via BCA payroll batch (November 2026)",
-      },
-      {
-        month: "2026-12",
-        status: "published",
-        presentDays: 22,
-        otHours: 3.5,
-        bonus: 750000,
-        lateCount: 1,
-        note: "Year-end performance bonus included",
-      },
-    ];
-
-    for (const u of allUsers) {
-      for (const p of demoPeriods) {
-        const base = Number(u.base_salary || 5000000);
-        const allow = Number(u.allowance || 500000);
-        const otPay = Math.round(p.otHours * Number(u.overtime_rate_per_hour || 35000));
-        const lateDed = p.lateCount * Number(u.late_penalty_per_day || 25000);
-        const bpjsDed = Math.round(base * 0.03);
-        const net = Math.max(0, base + allow + otPay + p.bonus - lateDed - bpjsDed);
-
-        await sql`
-          INSERT INTO payrolls (
-            user_id, period_month, base_salary, allowance, overtime_hours, overtime_pay,
-            bonus, late_count, late_deduction, bpjs_deduction, other_deduction,
-            net_salary, present_days, status, note, generated_by, published_at
-          )
-          VALUES (
-            ${u.id}, ${p.month}, ${base}, ${allow}, ${p.otHours}, ${otPay},
-            ${p.bonus}, ${p.lateCount}, ${lateDed}, ${bpjsDed}, 0,
-            ${net}, ${p.presentDays}, ${p.status}, ${p.note}, ${generatedBy}, NOW()
-          )
-          ON CONFLICT (user_id, period_month) DO NOTHING
-        `;
-      }
-    }
-    console.log("Demo payroll & slip gaji berhasil dibuat untuk semua karyawan (2026-11 Paid & 2026-12 Published).");
-  }
+  console.log("14 user departemen & demo payroll (2026-11 Paid & 2026-12 Published) berhasil disinkronkan.");
 
   // Migrate any legacy 'pending' records to the appropriate 2-stage status
   await sql`

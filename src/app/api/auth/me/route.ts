@@ -75,20 +75,24 @@ export async function GET() {
         LIMIT 1
       `,
       sql`
-        SELECT COUNT(*)::int AS total FROM users
-        WHERE manager_id = ${user.id} AND is_active = TRUE
+        SELECT COUNT(*)::int AS total
+        FROM users u
+        LEFT JOIN users mgr ON mgr.id = u.manager_id
+        WHERE (u.manager_id = ${user.id} OR mgr.manager_id = ${user.id}) AND u.is_active = TRUE
       `,
       sql`
         SELECT COUNT(*)::int AS total
         FROM hr_requests r
         JOIN users u ON u.id = r.user_id
-        WHERE u.manager_id = ${user.id} AND r.status IN ('pending', 'pending_manager')
+        LEFT JOIN users mgr ON mgr.id = u.manager_id
+        WHERE (u.manager_id = ${user.id} OR mgr.manager_id = ${user.id}) AND r.status IN ('pending', 'pending_manager')
       `,
       sql`
         SELECT COUNT(*)::int AS total
         FROM attendances a
         JOIN users u ON u.id = a.user_id
-        WHERE u.manager_id = ${user.id} AND a.approval_status IN ('pending', 'pending_manager')
+        LEFT JOIN users mgr ON mgr.id = u.manager_id
+        WHERE (u.manager_id = ${user.id} OR mgr.manager_id = ${user.id}) AND a.approval_status IN ('pending', 'pending_manager')
       `,
     ]);
 

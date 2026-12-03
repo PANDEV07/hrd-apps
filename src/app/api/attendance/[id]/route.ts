@@ -46,7 +46,8 @@ export async function PATCH(
         a.user_id,
         a.approval_status,
         u.manager_id,
-        m.name AS manager_name
+        m.name AS manager_name,
+        m.manager_id AS grand_manager_id
       FROM attendances a
       JOIN users u ON u.id = a.user_id
       LEFT JOIN users m ON m.id = u.manager_id
@@ -67,9 +68,11 @@ export async function PATCH(
       approval_status: string;
       manager_id: number | null;
       manager_name: string | null;
+      grand_manager_id: number | null;
     };
 
-    const isDirectManager = target.manager_id === user.id;
+    const isDirectManager =
+      target.manager_id === user.id || target.grand_manager_id === user.id;
     const isHrd = user.role === "hrd";
 
     // =========================================================================

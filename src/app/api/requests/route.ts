@@ -79,7 +79,7 @@ export async function GET(request: Request) {
             LEFT JOIN users mgr ON mgr.id = u.manager_id
             LEFT JOIN users mrev ON mrev.id = r.manager_reviewed_by
             LEFT JOIN users rev ON rev.id = r.reviewed_by
-            WHERE u.manager_id = ${user.id}
+            WHERE u.manager_id = ${user.id} OR mgr.manager_id = ${user.id}
             ORDER BY
               CASE
                 WHEN r.status IN ('pending_manager', 'pending') THEN 0

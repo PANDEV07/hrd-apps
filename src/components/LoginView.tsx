@@ -202,16 +202,16 @@ export function LoginView({
           {/* Quick Demo Accounts */}
           <div className="mt-7 pt-6 border-t border-slate-200">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-              Quick Demo Access (3 Roles)
+              Quick Demo Access (4 Levels)
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => {
-                  setEmail("nadia@perusahaan.id");
+                  setEmail("fo.staff1@perusahaan.id");
                   setPassword("karyawan123");
-                  performLogin("nadia@perusahaan.id", "karyawan123");
+                  performLogin("fo.staff1@perusahaan.id", "karyawan123");
                 }}
                 className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 text-left transition cursor-pointer"
               >
@@ -223,7 +223,7 @@ export function LoginView({
                     Staff (Nadia)
                   </p>
                   <p className="text-[10px] text-slate-500 truncate">
-                    Regular Staff
+                    Front Desk • FO
                   </p>
                 </div>
               </button>
@@ -232,9 +232,32 @@ export function LoginView({
                 type="button"
                 disabled={loading}
                 onClick={() => {
-                  setEmail("budi@perusahaan.id");
+                  setEmail("fo.spv@perusahaan.id");
                   setPassword("karyawan123");
-                  performLogin("budi@perusahaan.id", "karyawan123");
+                  performLogin("fo.spv@perusahaan.id", "karyawan123");
+                }}
+                className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-amber-300 hover:bg-amber-50/50 text-left transition cursor-pointer"
+              >
+                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <UserCheck className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    SPV (Rizky)
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">
+                    Supervisor • FO
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setEmail("fo.manager@perusahaan.id");
+                  setPassword("karyawan123");
+                  performLogin("fo.manager@perusahaan.id", "karyawan123");
                 }}
                 className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-sky-300 hover:bg-sky-50/50 text-left transition cursor-pointer"
               >
@@ -246,7 +269,7 @@ export function LoginView({
                     Manager (Budi)
                   </p>
                   <p className="text-[10px] text-slate-500 truncate">
-                    Team Approver
+                    FO Manager
                   </p>
                 </div>
               </button>
@@ -266,10 +289,10 @@ export function LoginView({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900 truncate">
-                    HR Admin (Siti)
+                    HRD Manager
                   </p>
                   <p className="text-[10px] text-slate-500 truncate">
-                    Full HR Access
+                    Siti • HR Admin
                   </p>
                 </div>
               </button>
