@@ -1,0 +1,137 @@
+import { neon } from "@neondatabase/serverless";
+import crypto from "node:crypto";
+
+const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+
+if (!databaseUrl) {
+  console.error(
+    "ERROR: DATABASE_URL tidak ditemukan. Pastikan file .env.local sudah diisi dengan connection string Neon Postgres."
+  );
+  process.exit(1);
+}
+
+const sql = neon(databaseUrl);
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+async function main() {
+  console.log("Menghubungkan ke Neon Postgres dan menginisialisasi skema HRD...");
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS company_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      company_name VARCHAR(120) NOT NULL DEFAULT 'PT Nusantara Digital Sejahtera',
+      office_name VARCHAR(120) NOT NULL DEFAULT 'Kantor Pusat Jakarta',
+      office_lat DOUBLE PRECISION NOT NULL DEFAULT -6.175392,
+      office_lng DOUBLE PRECISION NOT NULL DEFAULT 106.827153,
+      office_radius_m INTEGER NOT NULL DEFAULT 250,
+      work_start_time VARCHAR(5) NOT NULL DEFAULT '08:00',
+      late_tolerance_minutes INTEGER NOT NULL DEFAULT 15,
+      work_end_time VARCHAR(5) NOT NULL DEFAULT '17:00',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      employee_code VARCHAR(32) UNIQUE NOT NULL,
+      name VARCHAR(120) NOT NULL,
+      email VARCHAR(160) UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      role VARCHAR(20) NOT NULL CHECK (role IN ('employee', 'hrd')),
+      department VARCHAR(80) NOT NULL,
+      position VARCHAR(80) NOT NULL,
+      annual_leave_quota INTEGER NOT NULL DEFAULT 12,
+      annual_leave_used INTEGER NOT NULL DEFAULT 0,
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS attendances (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      work_date DATE NOT NULL,
+      clock_in_at TIMESTAMPTZ,
+      clock_in_lat DOUBLE PRECISION,
+      clock_in_lng DOUBLE PRECISION,
+      clock_in_address TEXT,
+      clock_in_distance_m INTEGER,
+      clock_in_photo TEXT,
+      clock_in_status VARCHAR(20),
+      clock_in_note TEXT,
+      clock_out_at TIMESTAMPTZ,
+      clock_out_lat DOUBLE PRECISION,
+      clock_out_lng DOUBLE PRECISION,
+      clock_out_address TEXT,
+      clock_out_distance_m INTEGER,
+      clock_out_photo TEXT,
+      clock_out_status VARCHAR(20),
+      clock_out_note TEXT,
+      work_mode VARCHAR(20) NOT NULL DEFAULT 'WFO',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (user_id, work_date)
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS hr_requests (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      request_type VARCHAR(30) NOT NULL CHECK (
+        request_type IN ('cuti', 'sakit', 'izin_pulang_cepat', 'izin_datang_terlambat')
+      ),
+      sub_category VARCHAR(60),
+      start_date DATE NOT NULL,
+      end_date DATE NOT NULL,
+      total_days INTEGER NOT NULL DEFAULT 1,
+      requested_time VARCHAR(10),
+      reason TEXT NOT NULL,
+      attachment_name VARCHAR(255),
+      attachment_data TEXT,
+      status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (
+        status IN ('pending', 'approved', 'rejected', 'cancelled')
+      ),
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TIMESTAMPTZ,
+      review_note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
+  await sql`
+    INSERT INTO company_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING
+  `;
+
+  const [{ total }] = await sql`SELECT COUNT(*)::int AS total FROM users`;
+  if (total === 0) {
+    const hrdPass = hashPassword("hrd12345");
+    const empPass = hashPassword("karyawan123");
+    await sql`
+      INSERT INTO users (
+        employee_code, name, email, password_hash, role, department, position, annual_leave_quota, annual_leave_used
+      )
+      VALUES
+        ('HRD-001', 'Siti Rahmawati', 'hrd@perusahaan.id', ${hrdPass}, 'hrd', 'Human Resources', 'HRD Manager', 12, 2),
+        ('EMP-001', 'Budi Santoso', 'budi@perusahaan.id', ${empPass}, 'employee', 'Engineering', 'Software Engineer', 12, 3),
+        ('EMP-002', 'Nadia Kusuma', 'nadia@perusahaan.id', ${empPass}, 'employee', 'Product & Design', 'UI/UX Designer', 12, 1),
+        ('EMP-003', 'Dimas Pratama', 'dimas@perusahaan.id', ${empPass}, 'employee', 'Finance', 'Finance Analyst', 12, 0)
+    `;
+    console.log("Akun demo berhasil dibuat:");
+    console.log("  - Admin HRD : hrd@perusahaan.id / hrd12345");
+    console.log("  - Karyawan  : budi@perusahaan.id / karyawan123");
+  }
+
+  console.log("Inisialisasi database Neon Postgres selesai!");
+}
+
+main().catch((err) => {
+  console.error("Gagal menginisialisasi database:", err);
+  process.exit(1);
+});

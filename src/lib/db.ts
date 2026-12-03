@@ -1,0 +1,240 @@
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import crypto from "node:crypto";
+
+type SqlClient = NeonQueryFunction<false, false>;
+
+let _sql: SqlClient | null = null;
+let _initPromise: Promise<void> | null = null;
+
+export function getDatabaseUrl(): string | null {
+  return process.env.DATABASE_URL || process.env.POSTGRES_URL || null;
+}
+
+export function isDatabaseConfigured(): boolean {
+  const url = getDatabaseUrl();
+  return Boolean(url && url.trim().length > 0);
+}
+
+/**
+ * Lazy-initialized Neon Serverless SQL client (safe for Next.js build time).
+ */
+export function getSql(): SqlClient {
+  if (!_sql) {
+    const url = getDatabaseUrl();
+    if (!url) {
+      throw new Error(
+        "DATABASE_URL belum dikonfigurasi. Tambahkan connection string Neon Postgres di .env.local atau Environment Variables Vercel."
+      );
+    }
+    _sql = neon(url);
+  }
+  return _sql;
+}
+
+function hashSeedPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+/**
+ * Automatically creates tables and seeds initial HRD + Employee accounts on first run.
+ * Idempotent and cached per serverless instance lifecycle.
+ */
+export async function ensureDatabaseInitialized(): Promise<void> {
+  if (_initPromise) {
+    return _initPromise;
+  }
+
+  _initPromise = (async () => {
+    const sql = getSql();
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS company_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        company_name VARCHAR(120) NOT NULL DEFAULT 'PT Nusantara Digital Sejahtera',
+        office_name VARCHAR(120) NOT NULL DEFAULT 'Kantor Pusat Jakarta',
+        office_lat DOUBLE PRECISION NOT NULL DEFAULT -6.175392,
+        office_lng DOUBLE PRECISION NOT NULL DEFAULT 106.827153,
+        office_radius_m INTEGER NOT NULL DEFAULT 250,
+        work_start_time VARCHAR(5) NOT NULL DEFAULT '08:00',
+        late_tolerance_minutes INTEGER NOT NULL DEFAULT 15,
+        work_end_time VARCHAR(5) NOT NULL DEFAULT '17:00',
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        employee_code VARCHAR(32) UNIQUE NOT NULL,
+        name VARCHAR(120) NOT NULL,
+        email VARCHAR(160) UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role VARCHAR(20) NOT NULL CHECK (role IN ('employee', 'hrd')),
+        department VARCHAR(80) NOT NULL,
+        position VARCHAR(80) NOT NULL,
+        annual_leave_quota INTEGER NOT NULL DEFAULT 12,
+        annual_leave_used INTEGER NOT NULL DEFAULT 0,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS attendances (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        work_date DATE NOT NULL,
+        clock_in_at TIMESTAMPTZ,
+        clock_in_lat DOUBLE PRECISION,
+        clock_in_lng DOUBLE PRECISION,
+        clock_in_address TEXT,
+        clock_in_distance_m INTEGER,
+        clock_in_photo TEXT,
+        clock_in_status VARCHAR(20),
+        clock_in_note TEXT,
+        clock_out_at TIMESTAMPTZ,
+        clock_out_lat DOUBLE PRECISION,
+        clock_out_lng DOUBLE PRECISION,
+        clock_out_address TEXT,
+        clock_out_distance_m INTEGER,
+        clock_out_photo TEXT,
+        clock_out_status VARCHAR(20),
+        clock_out_note TEXT,
+        work_mode VARCHAR(20) NOT NULL DEFAULT 'WFO',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (user_id, work_date)
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS hr_requests (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        request_type VARCHAR(30) NOT NULL CHECK (
+          request_type IN ('cuti', 'sakit', 'izin_pulang_cepat', 'izin_datang_terlambat')
+        ),
+        sub_category VARCHAR(60),
+        start_date DATE NOT NULL,
+        end_date DATE NOT NULL,
+        total_days INTEGER NOT NULL DEFAULT 1,
+        requested_time VARCHAR(10),
+        reason TEXT NOT NULL,
+        attachment_name VARCHAR(255),
+        attachment_data TEXT,
+        status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (
+          status IN ('pending', 'approved', 'rejected', 'cancelled')
+        ),
+        reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        reviewed_at TIMESTAMPTZ,
+        review_note TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    // Ensure default company settings row exists
+    const defaultLat = Number(process.env.OFFICE_LAT || -6.175392);
+    const defaultLng = Number(process.env.OFFICE_LNG || 106.827153);
+    const defaultRadius = Number(process.env.OFFICE_RADIUS_METERS || 250);
+    const defaultOfficeName = process.env.OFFICE_NAME || "Kantor Pusat Jakarta";
+
+    await sql`
+      INSERT INTO company_settings (
+        id, company_name, office_name, office_lat, office_lng, office_radius_m
+      )
+      VALUES (
+        1,
+        'PT Nusantara Digital Sejahtera',
+        ${defaultOfficeName},
+        ${defaultLat},
+        ${defaultLng},
+        ${defaultRadius}
+      )
+      ON CONFLICT (id) DO NOTHING
+    `;
+
+    // Seed initial accounts only if users table is empty
+    const countRows = await sql`SELECT COUNT(*)::int AS total FROM users`;
+    const totalUsers = (countRows[0] as { total: number })?.total ?? 0;
+
+    if (totalUsers === 0) {
+      const hrdPass = hashSeedPassword("hrd12345");
+      const empPass = hashSeedPassword("karyawan123");
+
+      const insertedUsers = await sql`
+        INSERT INTO users (
+          employee_code, name, email, password_hash, role, department, position, annual_leave_quota, annual_leave_used
+        )
+        VALUES
+          ('HRD-001', 'Siti Rahmawati', 'hrd@perusahaan.id', ${hrdPass}, 'hrd', 'Human Resources', 'HRD Manager', 12, 2),
+          ('EMP-001', 'Budi Santoso', 'budi@perusahaan.id', ${empPass}, 'employee', 'Engineering', 'Software Engineer', 12, 3),
+          ('EMP-002', 'Nadia Kusuma', 'nadia@perusahaan.id', ${empPass}, 'employee', 'Product & Design', 'UI/UX Designer', 12, 1),
+          ('EMP-003', 'Dimas Pratama', 'dimas@perusahaan.id', ${empPass}, 'employee', 'Finance', 'Finance Analyst', 12, 0)
+        RETURNING id, employee_code
+      `;
+
+      const budi = insertedUsers.find((u) => u.employee_code === "EMP-001");
+      const nadia = insertedUsers.find((u) => u.employee_code === "EMP-002");
+      const hrd = insertedUsers.find((u) => u.employee_code === "HRD-001");
+
+      if (budi && nadia && hrd) {
+        // Seed a couple of sample requests so HRD & Employee dashboards look realistic right away
+        await sql`
+          INSERT INTO hr_requests (
+            user_id, request_type, sub_category, start_date, end_date, total_days, requested_time, reason, status, reviewed_by, reviewed_at, review_note
+          )
+          VALUES
+            (
+              ${budi.id},
+              'cuti',
+              'Cuti Tahunan',
+              CURRENT_DATE + INTERVAL '5 days',
+              CURRENT_DATE + INTERVAL '7 days',
+              3,
+              NULL,
+              'Acara keluarga di luar kota, seluruh pekerjaan sprint sudah di-handover ke tim.',
+              'pending',
+              NULL,
+              NULL,
+              NULL
+            ),
+            (
+              ${nadia.id},
+              'izin_pulang_cepat',
+              'Keperluan Medis',
+              CURRENT_DATE + INTERVAL '1 day',
+              CURRENT_DATE + INTERVAL '1 day',
+              1,
+              '15:00',
+              'Kontrol rutin dokter gigi pada pukul 16:00 WIB.',
+              'pending',
+              NULL,
+              NULL,
+              NULL
+            ),
+            (
+              ${budi.id},
+              'sakit',
+              'Rawat Jalan',
+              CURRENT_DATE - INTERVAL '10 days',
+              CURRENT_DATE - INTERVAL '9 days',
+              2,
+              NULL,
+              'Demam tinggi dan flu, disarankan istirahat 2 hari oleh dokter klinik.',
+              'approved',
+              ${hrd.id},
+              NOW() - INTERVAL '9 days',
+              'Semoga lekas sembuh, surat dokter sudah diterima.'
+            )
+        `;
+      }
+    }
+  })().catch((err) => {
+    // Reset promise so subsequent requests can retry after fixing DATABASE_URL
+    _initPromise = null;
+    throw err;
+  });
+
+  return _initPromise;
+}
