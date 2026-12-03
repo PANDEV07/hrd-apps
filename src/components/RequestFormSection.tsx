@@ -331,8 +331,8 @@ export function RequestFormSection({
               <HeaderIcon className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Leave, Overtime &amp; Correction Request
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                Time Off &amp; Requests
               </h2>
               <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                 {selectedMeta.description}

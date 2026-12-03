@@ -509,20 +509,20 @@ export function HrdAdminSection({
   return (
     <div className="space-y-6">
       {/* Sub-Navigation Tabs */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-2 flex flex-wrap gap-2">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-1.5 flex items-center gap-1.5 overflow-x-auto">
         <button
           type="button"
           onClick={() => {
             setActiveTab("approvals");
             setFeedback(null);
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
             activeTab === "approvals"
-              ? "bg-indigo-600 text-white shadow-sm"
+              ? "bg-indigo-600 text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
-          <ClipboardCheck className="w-4 h-4" />
+          <ClipboardCheck className="w-4 h-4 shrink-0" />
           Approvals
         </button>
         <button
@@ -531,14 +531,14 @@ export function HrdAdminSection({
             setActiveTab("attendance");
             setFeedback(null);
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
             activeTab === "attendance"
-              ? "bg-indigo-600 text-white shadow-sm"
+              ? "bg-indigo-600 text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
-          <MapPin className="w-4 h-4" />
-          Attendance Recap
+          <MapPin className="w-4 h-4 shrink-0" />
+          Attendance
         </button>
         <button
           type="button"
@@ -546,14 +546,14 @@ export function HrdAdminSection({
             setActiveTab("payroll");
             setFeedback(null);
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
             activeTab === "payroll"
-              ? "bg-indigo-600 text-white shadow-sm"
+              ? "bg-indigo-600 text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
-          <Banknote className="w-4 h-4" />
-          Payroll &amp; Payslips
+          <Banknote className="w-4 h-4 shrink-0" />
+          Payroll
         </button>
         <button
           type="button"
@@ -561,14 +561,14 @@ export function HrdAdminSection({
             setActiveTab("employees");
             setFeedback(null);
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
             activeTab === "employees"
-              ? "bg-indigo-600 text-white shadow-sm"
+              ? "bg-indigo-600 text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
-          <Users className="w-4 h-4" />
-          Employees &amp; Office
+          <Users className="w-4 h-4 shrink-0" />
+          Employees
         </button>
         <button
           type="button"
@@ -576,13 +576,13 @@ export function HrdAdminSection({
             setActiveTab("announcements");
             setFeedback(null);
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
             activeTab === "announcements"
-              ? "bg-indigo-600 text-white shadow-sm"
+              ? "bg-indigo-600 text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
-          <Megaphone className="w-4 h-4" />
+          <Megaphone className="w-4 h-4 shrink-0" />
           Announcements
         </button>
       </div>

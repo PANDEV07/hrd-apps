@@ -198,26 +198,26 @@ export function PortalShell() {
     },
     {
       id: "attendance",
-      label: "Online Attendance",
-      shortLabel: "Clock In",
+      label: "Attendance",
+      shortLabel: "Attend",
       icon: Camera,
     },
     {
       id: "leave",
-      label: "Leave, Overtime & Correction",
+      label: "Requests",
       shortLabel: "Requests",
       icon: Calendar,
     },
     {
       id: "payslip",
-      label: "My Payslips",
-      shortLabel: "Payslip",
+      label: "Payslips",
+      shortLabel: "Payslips",
       icon: Banknote,
     },
     {
       id: "hrd",
-      label: "HR Admin Panel",
-      shortLabel: "HR Admin",
+      label: "HR Admin",
+      shortLabel: "Admin",
       icon: ShieldCheck,
       badge: session.summary?.hrd?.pendingRequests || 0,
       hrdOnly: true,
@@ -238,24 +238,24 @@ export function PortalShell() {
   return (
     <div className="min-h-screen bg-slate-50 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/80 z-30">
-        <div className="p-6 border-b border-slate-100">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/80 z-30">
+        <div className="px-5 py-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
-              <Building2 className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <Building2 className="w-4.5 h-4.5" />
             </div>
             <div className="min-w-0">
-              <p className="font-extrabold text-slate-900 tracking-tight truncate">
+              <p className="font-extrabold text-sm text-slate-900 tracking-tight truncate">
                 NusantaraHR
               </p>
               <p className="text-[11px] font-medium text-slate-500 truncate">
-                {session.settings?.company_name || "Corporate HR Portal"}
+                {session.settings?.company_name || "HR Portal"}
               </p>
             </div>
           </div>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -264,22 +264,22 @@ export function PortalShell() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavigate(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold text-left whitespace-nowrap transition cursor-pointer ${
                   active
                     ? "bg-indigo-50 text-indigo-700"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
                 }`}
               >
-                <span className="flex items-center gap-3">
+                <span className="flex items-center gap-2.5 min-w-0">
                   <Icon
-                    className={`w-4 h-4 ${
+                    className={`w-4 h-4 shrink-0 ${
                       active ? "text-indigo-600" : "text-slate-400"
                     }`}
                   />
-                  {item.label}
+                  <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge && item.badge > 0 ? (
-                  <span className="bg-amber-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">
+                  <span className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0">
                     {item.badge}
                   </span>
                 ) : null}
@@ -288,9 +288,9 @@ export function PortalShell() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-100 space-y-2">
-          <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+        <div className="p-3.5 border-t border-slate-100 space-y-2">
+          <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
               {initials}
             </div>
             <div className="min-w-0">
@@ -309,7 +309,7 @@ export function PortalShell() {
                 setShowChangePw(true);
                 setPwFeedback(null);
               }}
-              className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+              className="flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
             >
               <KeyRound className="w-3.5 h-3.5" />
               Password
@@ -317,7 +317,7 @@ export function PortalShell() {
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+              className="flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
@@ -422,7 +422,7 @@ export function PortalShell() {
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 lg:pl-72 flex flex-col min-w-0">
+      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
         {/* Top Mobile Bar */}
         <header className="lg:hidden sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -453,7 +453,7 @@ export function PortalShell() {
           </button>
         </header>
 
-        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3.5 sm:p-5 lg:p-6 pb-24 lg:pb-8 max-w-6xl w-full mx-auto">
           {activeTab === "dashboard" && (
             <DashboardHome
               user={user}
