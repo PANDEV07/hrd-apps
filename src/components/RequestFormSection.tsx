@@ -666,8 +666,13 @@ export function RequestFormSection({
               <Send className="w-4 h-4" />
               {submitting
                 ? "Submitting Request..."
-                : `Submit ${REQUEST_TYPE_LABELS[requestType]} to HR`}
+                : `Submit ${REQUEST_TYPE_LABELS[requestType]}`}
             </button>
+            <p className="text-[11px] text-center text-slate-500">
+              2-Stage Approval: <strong>1. Direct Manager</strong>{" "}
+              {user.manager_name ? `(${user.manager_name})` : ""} →{" "}
+              <strong>2. HR Admin (Final)</strong>
+            </p>
           </form>
         </div>
 
@@ -719,7 +724,9 @@ export function RequestFormSection({
                   <strong>3 working days</strong> in advance.
                 </li>
                 <li>
-                  • Annual leave quota is only deducted once approved by HR.
+                  • Requires 2 approvals: <strong>Direct Manager</strong> first,
+                  then <strong>HR Admin</strong>. Annual leave quota is only
+                  deducted after final HR approval.
                 </li>
                 <li>
                   • Marriage, maternity, and bereavement leave do not deduct
@@ -781,7 +788,8 @@ export function RequestFormSection({
                   device/GPS issue.
                 </li>
                 <li>
-                  • Upon HR approval, your attendance log for that date will be{" "}
+                  • Requires Direct Manager + HR Admin approval. Upon final HR
+                  approval, your attendance log for that date will be{" "}
                   <strong>automatically updated</strong>.
                 </li>
               </ul>
@@ -824,7 +832,7 @@ export function RequestFormSection({
                 <th className="py-3 px-4">Date / Time</th>
                 <th className="py-3 px-4">Reason</th>
                 <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">HR Note</th>
+                <th className="py-3 px-4">Approval Notes</th>
                 <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
@@ -892,22 +900,48 @@ export function RequestFormSection({
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <RequestStatusBadge status={req.status} />
                     </td>
-                    <td className="py-3.5 px-4 text-xs text-slate-600 max-w-xs">
-                      {req.review_note ? (
-                        <>
-                          <p>{req.review_note}</p>
-                          {req.reviewer_name && (
-                            <p className="text-[11px] text-slate-400 mt-0.5">
-                              — {req.reviewer_name}
-                            </p>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-slate-400">-</span>
+                    <td className="py-3.5 px-4 text-xs text-slate-600 max-w-xs space-y-1">
+                      {req.manager_status === "approved" && (
+                        <p className="text-[11px] text-emerald-700">
+                          <strong>1. Mgr:</strong>{" "}
+                          {req.manager_reviewer_name || "Approved"}
+                          {req.manager_note ? ` — "${req.manager_note}"` : ""}
+                        </p>
                       )}
+                      {req.manager_status === "rejected" && (
+                        <p className="text-[11px] text-rose-700">
+                          <strong>1. Mgr Rejected:</strong>{" "}
+                          {req.manager_reviewer_name || "Manager"}
+                          {req.manager_note ? ` — "${req.manager_note}"` : ""}
+                        </p>
+                      )}
+                      {req.manager_status === "skipped" && (
+                        <p className="text-[11px] text-slate-400">
+                          1. Direct to HR
+                        </p>
+                      )}
+                      {req.reviewer_name || req.review_note ? (
+                        <p className="text-[11px] text-slate-700">
+                          <strong>2. HR:</strong>{" "}
+                          {req.reviewer_name || "HR Admin"}
+                          {req.review_note ? ` — "${req.review_note}"` : ""}
+                        </p>
+                      ) : req.manager_status !== "approved" &&
+                        req.manager_status !== "rejected" &&
+                        req.manager_status !== "skipped" ? (
+                        <span className="text-slate-400">
+                          Waiting Step 1 (Manager)
+                        </span>
+                      ) : req.status === "pending_hr" ? (
+                        <p className="text-[11px] text-sky-700">
+                          2. HR: Awaiting final review
+                        </p>
+                      ) : null}
                     </td>
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      {req.status === "pending" ? (
+                      {req.status === "pending" ||
+                      req.status === "pending_manager" ||
+                      req.status === "pending_hr" ? (
                         <button
                           type="button"
                           onClick={() => handleCancel(req.id)}

@@ -40,9 +40,13 @@ export async function GET(request: Request) {
             u.department,
             u.position,
             u.manager_id,
+            mgr.name AS manager_name,
+            map.name AS manager_approver_name,
             ap.name AS approver_name
           FROM attendances a
           JOIN users u ON u.id = a.user_id
+          LEFT JOIN users mgr ON mgr.id = u.manager_id
+          LEFT JOIN users map ON map.id = a.manager_approved_by
           LEFT JOIN users ap ON ap.id = a.approved_by
           WHERE a.work_date = ${dateFilter}::date
           ORDER BY a.clock_in_at DESC NULLS LAST, u.name ASC
@@ -57,12 +61,23 @@ export async function GET(request: Request) {
             u.department,
             u.position,
             u.manager_id,
+            mgr.name AS manager_name,
+            map.name AS manager_approver_name,
             ap.name AS approver_name
           FROM attendances a
           JOIN users u ON u.id = a.user_id
+          LEFT JOIN users mgr ON mgr.id = u.manager_id
+          LEFT JOIN users map ON map.id = a.manager_approved_by
           LEFT JOIN users ap ON ap.id = a.approved_by
           WHERE TO_CHAR(a.work_date, 'YYYY-MM') = ${month}
-          ORDER BY a.work_date DESC, a.clock_in_at DESC NULLS LAST
+          ORDER BY
+            CASE
+              WHEN a.approval_status = 'pending_hr' THEN 0
+              WHEN a.approval_status IN ('pending_manager', 'pending') THEN 1
+              ELSE 2
+            END,
+            a.work_date DESC,
+            a.clock_in_at DESC NULLS LAST
           LIMIT 250
         `;
       }
@@ -76,14 +91,22 @@ export async function GET(request: Request) {
           u.department,
           u.position,
           u.manager_id,
+          mgr.name AS manager_name,
+          map.name AS manager_approver_name,
           ap.name AS approver_name
         FROM attendances a
         JOIN users u ON u.id = a.user_id
+        LEFT JOIN users mgr ON mgr.id = u.manager_id
+        LEFT JOIN users map ON map.id = a.manager_approved_by
         LEFT JOIN users ap ON ap.id = a.approved_by
         WHERE u.manager_id = ${user.id}
           AND TO_CHAR(a.work_date, 'YYYY-MM') = ${month}
         ORDER BY
-          CASE WHEN a.approval_status = 'pending' THEN 0 ELSE 1 END,
+          CASE
+            WHEN a.approval_status IN ('pending_manager', 'pending') THEN 0
+            WHEN a.approval_status = 'pending_hr' THEN 1
+            ELSE 2
+          END,
           a.work_date DESC,
           a.clock_in_at DESC NULLS LAST
         LIMIT 200
@@ -98,9 +121,13 @@ export async function GET(request: Request) {
           u.department,
           u.position,
           u.manager_id,
+          mgr.name AS manager_name,
+          map.name AS manager_approver_name,
           ap.name AS approver_name
         FROM attendances a
         JOIN users u ON u.id = a.user_id
+        LEFT JOIN users mgr ON mgr.id = u.manager_id
+        LEFT JOIN users map ON map.id = a.manager_approved_by
         LEFT JOIN users ap ON ap.id = a.approved_by
         WHERE a.user_id = ${user.id}
           AND TO_CHAR(a.work_date, 'YYYY-MM') = ${month}
@@ -204,6 +231,23 @@ export async function POST(request: Request) {
         );
       }
 
+      // Determine 2-stage attendance approval: Manager (Step 1) -> HR (Step 2)
+      let needsManagerStep = false;
+      if (user.manager_id) {
+        const mgrRows = await sql`
+          SELECT id, role, is_active FROM users WHERE id = ${user.manager_id} LIMIT 1
+        `;
+        const mgr = mgrRows[0] as
+          | { id: number; role: string; is_active: boolean }
+          | undefined;
+        if (mgr && mgr.is_active && mgr.role !== "hrd") {
+          needsManagerStep = true;
+        }
+      }
+
+      const initialApproval = needsManagerStep ? "pending_manager" : "pending_hr";
+      const initialMgrApproval = needsManagerStep ? "pending" : "skipped";
+
       const startMinutes = timeToMinutes(settings?.work_start_time || "08:00");
       const tolerance = Number(settings?.late_tolerance_minutes ?? 15);
       const status = nowMinutes > startMinutes + tolerance ? "late" : "on_time";
@@ -212,12 +256,14 @@ export async function POST(request: Request) {
         INSERT INTO attendances (
           user_id, work_date, clock_in_at, clock_in_lat, clock_in_lng,
           clock_in_address, clock_in_distance_m, clock_in_photo,
-          clock_in_status, clock_in_note, work_mode
+          clock_in_status, clock_in_note, work_mode,
+          approval_status, manager_approval_status
         )
         VALUES (
           ${user.id}, ${today}::date, NOW(), ${lat}, ${lng},
           ${address}, ${distanceMeters}, ${photo},
-          ${status}, ${note}, ${workMode}
+          ${status}, ${note}, ${workMode},
+          ${initialApproval}, ${initialMgrApproval}
         )
         RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
       `;

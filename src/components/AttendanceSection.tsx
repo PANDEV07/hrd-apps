@@ -26,6 +26,7 @@ import {
   getJakartaDateString,
 } from "@/lib/time";
 import {
+  ApprovalStepper,
   AttendanceApprovalBadge,
   AttendanceStatusBadge,
 } from "./StatusBadge";
@@ -898,9 +899,14 @@ export function AttendanceSection({
                     </td>
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <AttendanceApprovalBadge status={rec.approval_status} />
+                      {rec.manager_approver_name && (
+                        <p className="text-[10px] text-slate-500 mt-0.5">
+                          1. Mgr: {rec.manager_approver_name}
+                        </p>
+                      )}
                       {rec.approver_name && (
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          by {rec.approver_name}
+                        <p className="text-[10px] text-slate-400">
+                          2. HR: {rec.approver_name}
                         </p>
                       )}
                     </td>
@@ -1036,6 +1042,18 @@ export function AttendanceSection({
                     Note: {previewRecord.clock_out_note}
                   </p>
                 )}
+              </div>
+
+              <div className="sm:col-span-2 pt-3 border-t border-slate-100">
+                <ApprovalStepper
+                  status={previewRecord.approval_status}
+                  managerStatus={previewRecord.manager_approval_status}
+                  managerName={previewRecord.manager_name}
+                  managerReviewerName={previewRecord.manager_approver_name}
+                  managerNote={previewRecord.manager_approval_note}
+                  hrReviewerName={previewRecord.approver_name}
+                  hrNote={previewRecord.approval_note}
+                />
               </div>
             </div>
           </div>

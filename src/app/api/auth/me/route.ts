@@ -42,7 +42,7 @@ export async function GET() {
       `,
       sql`
         SELECT COUNT(*)::int AS total FROM hr_requests
-        WHERE user_id = ${user.id} AND status = 'pending'
+        WHERE user_id = ${user.id} AND status IN ('pending', 'pending_manager', 'pending_hr')
       `,
       sql`
         SELECT
@@ -82,25 +82,29 @@ export async function GET() {
         SELECT COUNT(*)::int AS total
         FROM hr_requests r
         JOIN users u ON u.id = r.user_id
-        WHERE u.manager_id = ${user.id} AND r.status = 'pending'
+        WHERE u.manager_id = ${user.id} AND r.status IN ('pending', 'pending_manager')
       `,
       sql`
         SELECT COUNT(*)::int AS total
         FROM attendances a
         JOIN users u ON u.id = a.user_id
-        WHERE u.manager_id = ${user.id} AND a.approval_status = 'pending'
+        WHERE u.manager_id = ${user.id} AND a.approval_status IN ('pending', 'pending_manager')
       `,
     ]);
 
     let hrdSummary = null;
     if (user.role === "hrd") {
-      const [pendingAllRows, presentTodayRows, totalEmpRows] = await Promise.all([
-        sql`SELECT COUNT(*)::int AS total FROM hr_requests WHERE status = 'pending'`,
-        sql`SELECT COUNT(*)::int AS total FROM attendances WHERE work_date = ${today}::date AND clock_in_at IS NOT NULL`,
-        sql`SELECT COUNT(*)::int AS total FROM users WHERE is_active = TRUE`,
-      ]);
+      const [pendingAllRows, pendingAttRows, presentTodayRows, totalEmpRows] =
+        await Promise.all([
+          sql`SELECT COUNT(*)::int AS total FROM hr_requests WHERE status = 'pending_hr'`,
+          sql`SELECT COUNT(*)::int AS total FROM attendances WHERE approval_status = 'pending_hr'`,
+          sql`SELECT COUNT(*)::int AS total FROM attendances WHERE work_date = ${today}::date AND clock_in_at IS NOT NULL`,
+          sql`SELECT COUNT(*)::int AS total FROM users WHERE is_active = TRUE`,
+        ]);
       hrdSummary = {
         pendingRequests: (pendingAllRows[0] as { total: number })?.total ?? 0,
+        pendingAttendances:
+          (pendingAttRows[0] as { total: number })?.total ?? 0,
         presentToday: (presentTodayRows[0] as { total: number })?.total ?? 0,
         totalEmployees: (totalEmpRows[0] as { total: number })?.total ?? 0,
       };

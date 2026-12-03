@@ -40,6 +40,7 @@ import {
 } from "@/lib/time";
 import {
   AnnouncementCategoryBadge,
+  ApprovalStepper,
   AttendanceApprovalBadge,
   AttendanceStatusBadge,
   RequestStatusBadge,
@@ -76,6 +77,7 @@ export function HrdAdminSection({
   const [attendanceList, setAttendanceList] = useState<AttendanceRecord[]>([]);
   const [loadingAtt, setLoadingAtt] = useState(false);
   const [previewAtt, setPreviewAtt] = useState<AttendanceRecord | null>(null);
+  const [attReviewNote, setAttReviewNote] = useState("");
 
   // Employees state
   const [employees, setEmployees] = useState<UserProfile[]>([]);
@@ -327,7 +329,7 @@ export function HrdAdminSection({
     const res = await fetch(`/api/attendance/${attId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify({ action, approval_note: attReviewNote }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -339,6 +341,7 @@ export function HrdAdminSection({
     }
     setFeedback({ type: "success", text: data.message });
     setPreviewAtt(null);
+    setAttReviewNote("");
     await loadAttendance(month);
     onUpdated();
   }
@@ -639,10 +642,11 @@ export function HrdAdminSection({
           <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Employee Leave, Overtime &amp; Correction Requests
+                Employee Leave, Overtime &amp; Correction Requests (Step 2 HR)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Review reasons &amp; attachments, then approve or reject.
+                Step 2 Final Approval — HR Admin finalizes requests after Direct
+                Manager (Step 1) approval.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -665,8 +669,9 @@ export function HrdAdminSection({
                 className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white"
               >
                 <option value="all">All Statuses</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
+                <option value="pending_hr">Ready for HR (Step 2)</option>
+                <option value="pending_manager">Awaiting Manager (Step 1)</option>
+                <option value="approved">Approved (2/2)</option>
                 <option value="rejected">Rejected</option>
               </select>
             </div>
@@ -764,13 +769,15 @@ export function HrdAdminSection({
                             setReviewNote(req.review_note || "");
                           }}
                           className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer ${
-                            req.status === "pending"
+                            req.status === "pending_hr"
                               ? "bg-indigo-600 hover:bg-indigo-700 text-white"
                               : "bg-slate-100 hover:bg-slate-200 text-slate-700"
                           }`}
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          {req.status === "pending" ? "Review" : "Details"}
+                          {req.status === "pending_hr"
+                            ? "Review (Step 2)"
+                            : "Details"}
                         </button>
                       </td>
                     </tr>
@@ -892,20 +899,34 @@ export function HrdAdminSection({
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <AttendanceApprovalBadge status={rec.approval_status} />
+                        {rec.manager_approver_name && (
+                          <p className="text-[10px] text-slate-500 mt-0.5">
+                            1. Mgr: {rec.manager_approver_name}
+                          </p>
+                        )}
                         {rec.approver_name && (
-                          <p className="text-[10px] text-slate-400 mt-0.5">
-                            by {rec.approver_name}
+                          <p className="text-[10px] text-slate-400">
+                            2. HR: {rec.approver_name}
                           </p>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => setPreviewAtt(rec)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1.5 rounded-lg cursor-pointer"
+                          onClick={() => {
+                            setPreviewAtt(rec);
+                            setAttReviewNote(rec.approval_note || "");
+                          }}
+                          className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg cursor-pointer ${
+                            rec.approval_status === "pending_hr"
+                              ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                              : "text-indigo-600 hover:text-indigo-800 bg-indigo-50"
+                          }`}
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          Proof
+                          {rec.approval_status === "pending_hr"
+                            ? "Review (Step 2)"
+                            : "Proof"}
                         </button>
                       </td>
                     </tr>
@@ -1624,13 +1645,34 @@ export function HrdAdminSection({
               </div>
 
               {reviewTarget.request_type === "koreksi_absensi" &&
-                reviewTarget.status === "pending" && (
+                reviewTarget.status === "pending_hr" && (
                   <div className="rounded-xl bg-teal-50 border border-teal-200 p-3 text-xs text-teal-800">
-                    Approving this request will automatically update the
+                    Finalizing this request will automatically update the
                     employee&apos;s attendance record on{" "}
                     <strong>{formatDateID(reviewTarget.start_date)}</strong>.
                   </div>
                 )}
+
+              <ApprovalStepper
+                status={reviewTarget.status}
+                managerStatus={reviewTarget.manager_status}
+                managerName={reviewTarget.manager_name}
+                managerReviewerName={reviewTarget.manager_reviewer_name}
+                managerNote={reviewTarget.manager_note}
+                hrReviewerName={reviewTarget.reviewer_name}
+                hrNote={reviewTarget.review_note}
+              />
+
+              {(reviewTarget.status === "pending_manager" ||
+                reviewTarget.status === "pending") && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+                  Awaiting Step 1 approval from Direct Manager{" "}
+                  <strong>
+                    ({reviewTarget.manager_name || "Assigned Manager"})
+                  </strong>
+                  . HR Admin can approve or reject once Step 1 is completed.
+                </div>
+              )}
 
               <div>
                 <p className="text-xs font-bold text-slate-500 uppercase mb-1">
@@ -1665,41 +1707,42 @@ export function HrdAdminSection({
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  HR Review Note (Optional)
-                </label>
-                <textarea
-                  rows={2}
-                  disabled={reviewTarget.status !== "pending"}
-                  value={reviewNote}
-                  onChange={(e) => setReviewNote(e.target.value)}
-                  placeholder="Add an approval comment or rejection reason..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm disabled:bg-slate-50"
-                />
-              </div>
+              {reviewTarget.status === "pending_hr" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      HR Final Review Note (Step 2 — Optional)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={reviewNote}
+                      onChange={(e) => setReviewNote(e.target.value)}
+                      placeholder="Add a final approval comment or rejection reason..."
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                    />
+                  </div>
 
-              {reviewTarget.status === "pending" && (
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    disabled={processingId === reviewTarget.id}
-                    onClick={() => handleReview("reject")}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm border border-rose-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    disabled={processingId === reviewTarget.id}
-                    onClick={() => handleReview("approve")}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Check className="w-4 h-4" />
-                    Approve Request
-                  </button>
-                </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      disabled={processingId === reviewTarget.id}
+                      onClick={() => handleReview("reject")}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm border border-rose-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <XCircle className="w-4 h-4" />
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={processingId === reviewTarget.id}
+                      onClick={() => handleReview("approve")}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Check className="w-4 h-4" />
+                      Final Approve (2/2)
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -2113,35 +2156,65 @@ export function HrdAdminSection({
                     </a>
                   )}
               </div>
-              <div className="sm:col-span-2 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-semibold text-slate-500">
-                    Approval Status:
-                  </span>
-                  <AttendanceApprovalBadge status={previewAtt.approval_status} />
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleReviewAttendanceHrd(previewAtt.id, "reject")
-                    }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleReviewAttendanceHrd(previewAtt.id, "approve")
-                    }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    Approve
-                  </button>
-                </div>
+              <div className="sm:col-span-2 pt-3 border-t border-slate-100 space-y-3">
+                <ApprovalStepper
+                  status={previewAtt.approval_status}
+                  managerStatus={previewAtt.manager_approval_status}
+                  managerName={previewAtt.manager_name}
+                  managerReviewerName={previewAtt.manager_approver_name}
+                  managerNote={previewAtt.manager_approval_note}
+                  hrReviewerName={previewAtt.approver_name}
+                  hrNote={previewAtt.approval_note}
+                />
+
+                {(previewAtt.approval_status === "pending_manager" ||
+                  previewAtt.approval_status === "pending") && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+                    Awaiting Step 1 verification from Direct Manager{" "}
+                    <strong>
+                      ({previewAtt.manager_name || "Assigned Manager"})
+                    </strong>
+                    . HR Admin can finalize once approved by the manager.
+                  </div>
+                )}
+
+                {previewAtt.approval_status === "pending_hr" && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        HR Verification Note (Step 2 — Optional)
+                      </label>
+                      <input
+                        value={attReviewNote}
+                        onChange={(e) => setAttReviewNote(e.target.value)}
+                        placeholder="Add an HR verification note..."
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                      />
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleReviewAttendanceHrd(previewAtt.id, "reject")
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleReviewAttendanceHrd(previewAtt.id, "approve")
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        Final Approve (2/2)
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

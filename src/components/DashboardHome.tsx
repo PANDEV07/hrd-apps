@@ -65,6 +65,7 @@ interface DashboardHomeProps {
     };
     hrd: {
       pendingRequests: number;
+      pendingAttendances?: number;
       presentToday: number;
       totalEmployees: number;
     } | null;
@@ -308,7 +309,7 @@ export function DashboardHome({
             <span className="text-xs font-semibold text-slate-400">open</span>
           </p>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Awaiting HR review
+            Awaiting Manager / HR
           </p>
         </div>
       </div>
@@ -366,16 +367,16 @@ export function DashboardHome({
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-indigo-900">
               <span className="font-bold">
-                My Team ({summary.team.directReportsCount})
+                My Team ({summary.team.directReportsCount}) — Step 1
               </span>
               <span>
-                Pending requests:{" "}
+                Requests:{" "}
                 <strong className="text-indigo-700">
                   {summary.team.pendingRequests}
                 </strong>
               </span>
               <span>
-                Pending attendance:{" "}
+                Attendance:{" "}
                 <strong className="text-amber-700">
                   {summary.team.pendingAttendances}
                 </strong>
@@ -419,9 +420,16 @@ export function DashboardHome({
               </span>
               <span className="inline-flex items-center gap-1">
                 <ClipboardList className="w-3.5 h-3.5 text-amber-400" />
-                Pending:{" "}
+                HR Requests (Step 2):{" "}
                 <strong className="text-amber-300">
                   {summary.hrd.pendingRequests}
+                </strong>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                HR Attendance (Step 2):{" "}
+                <strong className="text-emerald-300">
+                  {summary.hrd.pendingAttendances ?? 0}
                 </strong>
               </span>
             </div>

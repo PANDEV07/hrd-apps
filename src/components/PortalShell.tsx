@@ -53,6 +53,7 @@ interface SessionData {
     };
     hrd: {
       pendingRequests: number;
+      pendingAttendances?: number;
       presentToday: number;
       totalEmployees: number;
     } | null;
@@ -254,7 +255,9 @@ export function PortalShell() {
       label: "HR Admin",
       shortLabel: "Admin",
       icon: ShieldCheck,
-      badge: session.summary?.hrd?.pendingRequests || 0,
+      badge:
+        (session.summary?.hrd?.pendingRequests || 0) +
+        (session.summary?.hrd?.pendingAttendances || 0),
       hrdOnly: true,
     },
   ];

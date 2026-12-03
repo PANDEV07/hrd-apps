@@ -125,11 +125,22 @@ export async function ensureDatabaseInitialized(): Promise<void> {
       )
     `;
 
-    // Safe idempotent attendance approval columns
-    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) NOT NULL DEFAULT 'pending'`;
+    // Safe idempotent 2-stage attendance approval columns (Manager -> HR)
+    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) NOT NULL DEFAULT 'pending_manager'`;
+    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS manager_approval_status VARCHAR(20) NOT NULL DEFAULT 'pending'`;
+    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS manager_approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL`;
+    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS manager_approved_at TIMESTAMPTZ`;
+    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS manager_approval_note TEXT`;
     await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL`;
     await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ`;
     await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approval_note TEXT`;
+    await sql`ALTER TABLE attendances DROP CONSTRAINT IF EXISTS attendances_approval_status_check`;
+    await sql`
+      ALTER TABLE attendances
+      ADD CONSTRAINT attendances_approval_status_check CHECK (
+        approval_status IN ('pending', 'pending_manager', 'pending_hr', 'approved', 'rejected')
+      )
+    `;
 
     await sql`
       CREATE TABLE IF NOT EXISTS hr_requests (
@@ -158,6 +169,17 @@ export async function ensureDatabaseInitialized(): Promise<void> {
 
     await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS end_time VARCHAR(10)`;
     await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS duration_hours DOUBLE PRECISION`;
+    await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS manager_status VARCHAR(20) NOT NULL DEFAULT 'pending'`;
+    await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS manager_reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL`;
+    await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS manager_reviewed_at TIMESTAMPTZ`;
+    await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS manager_note TEXT`;
+    await sql`ALTER TABLE hr_requests DROP CONSTRAINT IF EXISTS hr_requests_status_check`;
+    await sql`
+      ALTER TABLE hr_requests
+      ADD CONSTRAINT hr_requests_status_check CHECK (
+        status IN ('pending', 'pending_manager', 'pending_hr', 'approved', 'rejected', 'cancelled')
+      )
+    `;
     await sql`ALTER TABLE hr_requests DROP CONSTRAINT IF EXISTS hr_requests_request_type_check`;
     await sql`
       ALTER TABLE hr_requests

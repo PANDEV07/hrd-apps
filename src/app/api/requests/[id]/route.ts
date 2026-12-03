@@ -26,7 +26,7 @@ export async function PATCH(
     const action = body.action as "approve" | "reject" | "cancel";
     const reviewNote =
       typeof body.review_note === "string"
-        ? body.review_note.trim().slice(0, 500)
+        ? body.review_note.trim().slice(0, 500) || null
         : null;
 
     await ensureDatabaseInitialized();
@@ -36,9 +36,11 @@ export async function PATCH(
       SELECT
         r.*,
         TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date_str,
-        u.manager_id AS requester_manager_id
+        u.manager_id AS requester_manager_id,
+        m.name AS requester_manager_name
       FROM hr_requests r
       JOIN users u ON u.id = r.user_id
+      LEFT JOIN users m ON m.id = u.manager_id
       WHERE r.id = ${requestId}
       LIMIT 1
     `;
@@ -53,6 +55,7 @@ export async function PATCH(
       id: number;
       user_id: number;
       requester_manager_id: number | null;
+      requester_manager_name: string | null;
       request_type: string;
       sub_category: string | null;
       start_date_str: string;
@@ -63,9 +66,14 @@ export async function PATCH(
       status: string;
     };
 
-    if (existing.status !== "pending") {
+    const isOpen =
+      existing.status === "pending" ||
+      existing.status === "pending_manager" ||
+      existing.status === "pending_hr";
+
+    if (!isOpen) {
       return NextResponse.json(
-        { error: "This request has already been processed." },
+        { error: "This request has already been finalized." },
         { status: 409 }
       );
     }
@@ -90,14 +98,82 @@ export async function PATCH(
       });
     }
 
-    if (action === "approve" || action === "reject") {
-      const isDirectManager = existing.requester_manager_id === user.id;
-      const isHrd = user.role === "hrd";
-      if (!isDirectManager && !isHrd) {
+    if (action !== "approve" && action !== "reject") {
+      return NextResponse.json({ error: "Invalid action." }, { status: 400 });
+    }
+
+    const isDirectManager = existing.requester_manager_id === user.id;
+    const isHrd = user.role === "hrd";
+
+    // =========================================================================
+    // STAGE 1: MANAGER APPROVAL (Staff -> Manager)
+    // =========================================================================
+    if (existing.status === "pending_manager" || existing.status === "pending") {
+      if (!isDirectManager) {
+        if (isHrd && existing.requester_manager_id) {
+          return NextResponse.json(
+            {
+              error: `Requires Step 1 approval from Direct Manager (${existing.requester_manager_name || "Manager"}) first before HR can give final approval.`,
+            },
+            { status: 403 }
+          );
+        }
         return NextResponse.json(
           {
             error:
-              "Only the requester's direct manager or HR Admin can approve or reject this request.",
+              "Only the requester's direct manager can perform Step 1 approval.",
+          },
+          { status: 403 }
+        );
+      }
+
+      if (action === "reject") {
+        const updated = await sql`
+          UPDATE hr_requests
+          SET
+            manager_status = 'rejected',
+            manager_reviewed_by = ${user.id},
+            manager_reviewed_at = NOW(),
+            manager_note = ${reviewNote},
+            status = 'rejected'
+          WHERE id = ${requestId}
+          RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date, TO_CHAR(end_date, 'YYYY-MM-DD') AS end_date
+        `;
+        return NextResponse.json({
+          message: "Request rejected at Step 1 (Manager Review).",
+          request: updated[0],
+        });
+      }
+
+      // Manager Approved -> Advance to Step 2 (HR Final Approval)
+      const updated = await sql`
+        UPDATE hr_requests
+        SET
+          manager_status = 'approved',
+          manager_reviewed_by = ${user.id},
+          manager_reviewed_at = NOW(),
+          manager_note = ${reviewNote},
+          status = 'pending_hr'
+        WHERE id = ${requestId}
+        RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date, TO_CHAR(end_date, 'YYYY-MM-DD') AS end_date
+      `;
+
+      return NextResponse.json({
+        message:
+          "Step 1/2 approved by Manager! Forwarded to HR Admin for final approval.",
+        request: updated[0],
+      });
+    }
+
+    // =========================================================================
+    // STAGE 2: HR ADMIN FINAL APPROVAL (Manager -> HR)
+    // =========================================================================
+    if (existing.status === "pending_hr") {
+      if (!isHrd) {
+        return NextResponse.json(
+          {
+            error:
+              "Step 1 is complete. Only HR Admin can perform Step 2 final approval.",
           },
           { status: 403 }
         );
@@ -161,13 +237,14 @@ export async function PATCH(
         await sql`
           INSERT INTO attendances (
             user_id, work_date, clock_in_at, clock_in_address, clock_in_status, clock_in_note,
-            clock_out_at, clock_out_address, clock_out_status, clock_out_note, work_mode
+            clock_out_at, clock_out_address, clock_out_status, clock_out_note, work_mode,
+            approval_status, approved_by, approved_at, approval_note
           )
           VALUES (
             ${existing.user_id}, ${existing.start_date_str}::date,
             ${clockInIso}::timestamptz, ${clockInIso ? correctionLabel : null}, ${clockInStatus}, ${clockInIso ? existing.reason : null},
             ${clockOutIso}::timestamptz, ${clockOutIso ? correctionLabel : null}, ${clockOutStatus}, ${clockOutIso ? existing.reason : null},
-            'WFO'
+            'WFO', 'approved', ${user.id}, NOW(), 'Approved via Attendance Correction'
           )
           ON CONFLICT (user_id, work_date) DO UPDATE SET
             clock_in_at = COALESCE(EXCLUDED.clock_in_at, attendances.clock_in_at),
@@ -177,7 +254,10 @@ export async function PATCH(
             clock_out_at = COALESCE(EXCLUDED.clock_out_at, attendances.clock_out_at),
             clock_out_address = COALESCE(EXCLUDED.clock_out_address, attendances.clock_out_address),
             clock_out_status = COALESCE(EXCLUDED.clock_out_status, attendances.clock_out_status),
-            clock_out_note = COALESCE(EXCLUDED.clock_out_note, attendances.clock_out_note)
+            clock_out_note = COALESCE(EXCLUDED.clock_out_note, attendances.clock_out_note),
+            approval_status = 'approved',
+            approved_by = ${user.id},
+            approved_at = NOW()
         `;
       }
 
@@ -185,14 +265,14 @@ export async function PATCH(
         message:
           action === "approve"
             ? existing.request_type === "koreksi_absensi"
-              ? "Attendance correction approved and attendance record updated automatically."
-              : "Request approved successfully."
-            : "Request has been rejected.",
+              ? "Step 2/2 final approval complete! Attendance record updated automatically."
+              : "Step 2/2 final approval complete! Request is now Approved."
+            : "Request rejected at Step 2 (HR Final Review).",
         request: updated[0],
       });
     }
 
-    return NextResponse.json({ error: "Invalid action." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request state." }, { status: 400 });
   } catch (err) {
     console.error("PATCH /api/requests/[id] error:", err);
     return NextResponse.json(

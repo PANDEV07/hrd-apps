@@ -44,9 +44,12 @@ export async function PATCH(
       SELECT
         a.id,
         a.user_id,
-        u.manager_id
+        a.approval_status,
+        u.manager_id,
+        m.name AS manager_name
       FROM attendances a
       JOIN users u ON u.id = a.user_id
+      LEFT JOIN users m ON m.id = u.manager_id
       WHERE a.id = ${attendanceId}
       LIMIT 1
     `;
@@ -61,42 +64,115 @@ export async function PATCH(
     const target = rows[0] as {
       id: number;
       user_id: number;
+      approval_status: string;
       manager_id: number | null;
+      manager_name: string | null;
     };
 
     const isDirectManager = target.manager_id === user.id;
     const isHrd = user.role === "hrd";
 
-    if (!isDirectManager && !isHrd) {
-      return NextResponse.json(
-        {
-          error:
-            "Only the employee's direct manager or HR Admin can approve or reject attendance.",
-        },
-        { status: 403 }
-      );
+    // =========================================================================
+    // STAGE 1: MANAGER VERIFICATION (Staff -> Manager)
+    // =========================================================================
+    if (
+      target.approval_status === "pending_manager" ||
+      target.approval_status === "pending"
+    ) {
+      if (!isDirectManager) {
+        if (isHrd && target.manager_id) {
+          return NextResponse.json(
+            {
+              error: `Attendance requires Step 1 approval from Direct Manager (${target.manager_name || "Manager"}) first before HR can finalize it.`,
+            },
+            { status: 403 }
+          );
+        }
+        return NextResponse.json(
+          {
+            error:
+              "Only the employee's direct manager can perform Step 1 attendance verification.",
+          },
+          { status: 403 }
+        );
+      }
+
+      if (action === "reject") {
+        const updated = await sql`
+          UPDATE attendances
+          SET
+            manager_approval_status = 'rejected',
+            manager_approved_by = ${user.id},
+            manager_approved_at = NOW(),
+            manager_approval_note = ${approvalNote},
+            approval_status = 'rejected'
+          WHERE id = ${attendanceId}
+          RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
+        `;
+        return NextResponse.json({
+          message: "Attendance rejected at Step 1 (Manager Review).",
+          record: updated[0],
+        });
+      }
+
+      const updated = await sql`
+        UPDATE attendances
+        SET
+          manager_approval_status = 'approved',
+          manager_approved_by = ${user.id},
+          manager_approved_at = NOW(),
+          manager_approval_note = ${approvalNote},
+          approval_status = 'pending_hr'
+        WHERE id = ${attendanceId}
+        RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
+      `;
+      return NextResponse.json({
+        message:
+          "Step 1/2 approved by Manager! Forwarded to HR Admin for final approval.",
+        record: updated[0],
+      });
     }
 
-    const nextStatus = action === "approve" ? "approved" : "rejected";
+    // =========================================================================
+    // STAGE 2: HR ADMIN FINAL APPROVAL (Manager -> HR)
+    // =========================================================================
+    if (target.approval_status === "pending_hr") {
+      if (!isHrd) {
+        return NextResponse.json(
+          {
+            error:
+              "Step 1 is complete. Only HR Admin can perform Step 2 final attendance approval.",
+          },
+          { status: 403 }
+        );
+      }
 
-    const updated = await sql`
-      UPDATE attendances
-      SET
-        approval_status = ${nextStatus},
-        approved_by = ${user.id},
-        approved_at = NOW(),
-        approval_note = ${approvalNote}
-      WHERE id = ${attendanceId}
-      RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
-    `;
+      const nextStatus = action === "approve" ? "approved" : "rejected";
 
-    return NextResponse.json({
-      message:
-        action === "approve"
-          ? "Attendance record approved."
-          : "Attendance record rejected.",
-      record: updated[0],
-    });
+      const updated = await sql`
+        UPDATE attendances
+        SET
+          approval_status = ${nextStatus},
+          approved_by = ${user.id},
+          approved_at = NOW(),
+          approval_note = ${approvalNote}
+        WHERE id = ${attendanceId}
+        RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
+      `;
+
+      return NextResponse.json({
+        message:
+          action === "approve"
+            ? "Step 2/2 final approval complete! Attendance is now Approved."
+            : "Attendance rejected at Step 2 (HR Final Review).",
+        record: updated[0],
+      });
+    }
+
+    return NextResponse.json(
+      { error: "This attendance record has already been finalized." },
+      { status: 409 }
+    );
   } catch (err) {
     console.error("PATCH /api/attendance/[id] error:", err);
     return NextResponse.json(

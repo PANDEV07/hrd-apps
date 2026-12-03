@@ -28,6 +28,7 @@ import {
   getJakartaDateString,
 } from "@/lib/time";
 import {
+  ApprovalStepper,
   AttendanceApprovalBadge,
   AttendanceStatusBadge,
   RequestStatusBadge,
@@ -413,8 +414,9 @@ export function OrgTeamSection({
                 Organization Structure
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Leave, overtime, and attendance approvals automatically route to
-                each employee&apos;s direct manager.
+                2-Stage Approval Policy: Requests &amp; attendance route to the
+                employee&apos;s Direct Manager (Step 1) first, then HR Admin
+                (Step 2).
               </p>
             </div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl">
@@ -442,11 +444,11 @@ export function OrgTeamSection({
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
           <div className="p-5 border-b border-slate-100">
             <h2 className="text-base font-bold text-slate-900">
-              Direct Reports — Leave &amp; Requests
+              Direct Reports — Leave &amp; Requests (Step 1)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Approve or reject leave, sick, permission, overtime, and
-              correction requests from your team.
+              Review your team&apos;s requests first. Approved items forward
+              automatically to HR Admin for Step 2 final approval.
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -529,16 +531,20 @@ export function OrgTeamSection({
                           type="button"
                           onClick={() => {
                             setReviewReq(req);
-                            setReviewNote(req.review_note || "");
+                            setReviewNote(req.manager_note || "");
                           }}
                           className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer ${
+                            req.status === "pending_manager" ||
                             req.status === "pending"
                               ? "bg-indigo-600 hover:bg-indigo-700 text-white"
                               : "bg-slate-100 hover:bg-slate-200 text-slate-700"
                           }`}
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          {req.status === "pending" ? "Review" : "Details"}
+                          {req.status === "pending_manager" ||
+                          req.status === "pending"
+                            ? "Review (Step 1)"
+                            : "Details"}
                         </button>
                       </td>
                     </tr>
@@ -556,11 +562,11 @@ export function OrgTeamSection({
           <div className="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Direct Reports — Attendance Verification
+                Direct Reports — Attendance Verification (Step 1)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Inspect your team&apos;s selfie proof &amp; GPS location, then
-                approve or reject their attendance.
+                Inspect your team&apos;s selfie proof &amp; GPS location. Once
+                approved by you, HR Admin will finalize Step 2.
               </p>
             </div>
             <input
@@ -637,9 +643,14 @@ export function OrgTeamSection({
                       </td>
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         <AttendanceApprovalBadge status={rec.approval_status} />
+                        {rec.manager_approver_name && (
+                          <p className="text-[10px] text-slate-500 mt-0.5">
+                            1. Mgr: {rec.manager_approver_name}
+                          </p>
+                        )}
                         {rec.approver_name && (
-                          <p className="text-[10px] text-slate-400 mt-0.5">
-                            by {rec.approver_name}
+                          <p className="text-[10px] text-slate-400">
+                            2. HR: {rec.approver_name}
                           </p>
                         )}
                       </td>
@@ -649,19 +660,20 @@ export function OrgTeamSection({
                             type="button"
                             onClick={() => {
                               setReviewAtt(rec);
-                              setAttNote(rec.approval_note || "");
+                              setAttNote(rec.manager_approval_note || "");
                             }}
                             className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             Inspect
                           </button>
-                          {rec.approval_status === "pending" && (
+                          {(rec.approval_status === "pending_manager" ||
+                            rec.approval_status === "pending") && (
                             <>
                               <button
                                 type="button"
                                 disabled={processingAtt}
-                                title="Approve Attendance"
+                                title="Approve Step 1 (Forward to HR)"
                                 onClick={() =>
                                   handleReviewAttendance(rec.id, "approve", "")
                                 }
@@ -783,41 +795,60 @@ export function OrgTeamSection({
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Manager Review Note (Optional)
-                </label>
-                <textarea
-                  rows={2}
-                  disabled={reviewReq.status !== "pending"}
-                  value={reviewNote}
-                  onChange={(e) => setReviewNote(e.target.value)}
-                  placeholder="Add an approval comment or rejection reason..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm disabled:bg-slate-50"
-                />
-              </div>
+              <ApprovalStepper
+                status={reviewReq.status}
+                managerStatus={reviewReq.manager_status}
+                managerName={reviewReq.manager_name}
+                managerReviewerName={reviewReq.manager_reviewer_name}
+                managerNote={reviewReq.manager_note}
+                hrReviewerName={reviewReq.reviewer_name}
+                hrNote={reviewReq.review_note}
+              />
 
-              {reviewReq.status === "pending" && (
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    disabled={processingReq}
-                    onClick={() => handleReviewRequest("reject")}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm border border-rose-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    disabled={processingReq}
-                    onClick={() => handleReviewRequest("approve")}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Check className="w-4 h-4" />
-                    Approve
-                  </button>
+              {reviewReq.status === "pending_hr" && (
+                <div className="rounded-xl bg-sky-50 border border-sky-200 px-3.5 py-2.5 text-xs text-sky-800">
+                  Step 1 approved by Manager. Now awaiting Step 2 final approval
+                  from HR Admin.
                 </div>
+              )}
+
+              {(reviewReq.status === "pending_manager" ||
+                reviewReq.status === "pending") && (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Manager Review Note (Step 1 — Optional)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={reviewNote}
+                      onChange={(e) => setReviewNote(e.target.value)}
+                      placeholder="Add an approval comment or rejection reason..."
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      disabled={processingReq}
+                      onClick={() => handleReviewRequest("reject")}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm border border-rose-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <XCircle className="w-4 h-4" />
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={processingReq}
+                      onClick={() => handleReviewRequest("approve")}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Check className="w-4 h-4" />
+                      Approve Step 1 (Send to HR)
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -929,42 +960,64 @@ export function OrgTeamSection({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Manager Verification Note (Optional)
-                </label>
-                <input
-                  value={attNote}
-                  onChange={(e) => setAttNote(e.target.value)}
-                  placeholder="e.g. Verified location / outside office radius..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
+              <ApprovalStepper
+                status={reviewAtt.approval_status}
+                managerStatus={reviewAtt.manager_approval_status}
+                managerName={reviewAtt.manager_name}
+                managerReviewerName={reviewAtt.manager_approver_name}
+                managerNote={reviewAtt.manager_approval_note}
+                hrReviewerName={reviewAtt.approver_name}
+                hrNote={reviewAtt.approval_note}
+              />
 
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  disabled={processingAtt}
-                  onClick={() =>
-                    handleReviewAttendance(reviewAtt.id, "reject", attNote)
-                  }
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm border border-rose-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <XCircle className="w-4 h-4" />
-                  Reject Attendance
-                </button>
-                <button
-                  type="button"
-                  disabled={processingAtt}
-                  onClick={() =>
-                    handleReviewAttendance(reviewAtt.id, "approve", attNote)
-                  }
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Check className="w-4 h-4" />
-                  Approve Attendance
-                </button>
-              </div>
+              {reviewAtt.approval_status === "pending_hr" && (
+                <div className="rounded-xl bg-sky-50 border border-sky-200 px-3.5 py-2.5 text-xs text-sky-800">
+                  Step 1 approved by Manager. Now awaiting Step 2 final
+                  verification from HR Admin.
+                </div>
+              )}
+
+              {(reviewAtt.approval_status === "pending_manager" ||
+                reviewAtt.approval_status === "pending") && (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Manager Verification Note (Step 1 — Optional)
+                    </label>
+                    <input
+                      value={attNote}
+                      onChange={(e) => setAttNote(e.target.value)}
+                      placeholder="e.g. Verified location / outside office radius..."
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={processingAtt}
+                      onClick={() =>
+                        handleReviewAttendance(reviewAtt.id, "reject", attNote)
+                      }
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm border border-rose-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <XCircle className="w-4 h-4" />
+                      Reject Attendance
+                    </button>
+                    <button
+                      type="button"
+                      disabled={processingAtt}
+                      onClick={() =>
+                        handleReviewAttendance(reviewAtt.id, "approve", attNote)
+                      }
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Check className="w-4 h-4" />
+                      Approve Step 1 (Send to HR)
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>

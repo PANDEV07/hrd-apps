@@ -44,13 +44,19 @@ export async function GET(request: Request) {
             u.position,
             u.manager_id,
             mgr.name AS manager_name,
+            mrev.name AS manager_reviewer_name,
             rev.name AS reviewer_name
           FROM hr_requests r
           JOIN users u ON u.id = r.user_id
           LEFT JOIN users mgr ON mgr.id = u.manager_id
+          LEFT JOIN users mrev ON mrev.id = r.manager_reviewed_by
           LEFT JOIN users rev ON rev.id = r.reviewed_by
           ORDER BY
-            CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END,
+            CASE
+              WHEN r.status = 'pending_hr' THEN 0
+              WHEN r.status IN ('pending_manager', 'pending') THEN 1
+              ELSE 2
+            END,
             r.created_at DESC
           LIMIT 250
         `
@@ -66,14 +72,20 @@ export async function GET(request: Request) {
               u.position,
               u.manager_id,
               mgr.name AS manager_name,
+              mrev.name AS manager_reviewer_name,
               rev.name AS reviewer_name
             FROM hr_requests r
             JOIN users u ON u.id = r.user_id
             LEFT JOIN users mgr ON mgr.id = u.manager_id
+            LEFT JOIN users mrev ON mrev.id = r.manager_reviewed_by
             LEFT JOIN users rev ON rev.id = r.reviewed_by
             WHERE u.manager_id = ${user.id}
             ORDER BY
-              CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END,
+              CASE
+                WHEN r.status IN ('pending_manager', 'pending') THEN 0
+                WHEN r.status = 'pending_hr' THEN 1
+                ELSE 2
+              END,
               r.created_at DESC
             LIMIT 200
           `
@@ -88,10 +100,12 @@ export async function GET(request: Request) {
               u.position,
               u.manager_id,
               mgr.name AS manager_name,
+              mrev.name AS manager_reviewer_name,
               rev.name AS reviewer_name
             FROM hr_requests r
             JOIN users u ON u.id = r.user_id
             LEFT JOIN users mgr ON mgr.id = u.manager_id
+            LEFT JOIN users mrev ON mrev.id = r.manager_reviewed_by
             LEFT JOIN users rev ON rev.id = r.reviewed_by
             WHERE r.user_id = ${user.id}
             ORDER BY r.created_at DESC
@@ -102,8 +116,15 @@ export async function GET(request: Request) {
       if (typeFilter && typeFilter !== "all" && item.request_type !== typeFilter) {
         return false;
       }
-      if (statusFilter && statusFilter !== "all" && item.status !== statusFilter) {
-        return false;
+      if (statusFilter && statusFilter !== "all") {
+        if (statusFilter === "pending_all") {
+          return (
+            item.status === "pending" ||
+            item.status === "pending_manager" ||
+            item.status === "pending_hr"
+          );
+        }
+        if (item.status !== statusFilter) return false;
       }
       return true;
     });
@@ -267,16 +288,35 @@ export async function POST(request: Request) {
     await ensureDatabaseInitialized();
     const sql = getSql();
 
+    // Determine 2-stage workflow: Staff -> Direct Manager (Step 1) -> HR Admin (Step 2)
+    let needsManagerStep = false;
+    let managerName: string | null = null;
+    if (user.manager_id) {
+      const mgrRows = await sql`
+        SELECT id, name, role, is_active FROM users WHERE id = ${user.manager_id} LIMIT 1
+      `;
+      const mgr = mgrRows[0] as
+        | { id: number; name: string; role: string; is_active: boolean }
+        | undefined;
+      if (mgr && mgr.is_active && mgr.role !== "hrd") {
+        needsManagerStep = true;
+        managerName = mgr.name;
+      }
+    }
+
+    const initialStatus = needsManagerStep ? "pending_manager" : "pending_hr";
+    const initialManagerStatus = needsManagerStep ? "pending" : "skipped";
+
     const inserted = await sql`
       INSERT INTO hr_requests (
         user_id, request_type, sub_category, start_date, end_date,
         total_days, requested_time, end_time, duration_hours,
-        reason, attachment_name, attachment_data
+        reason, attachment_name, attachment_data, status, manager_status
       )
       VALUES (
         ${user.id}, ${requestType}, ${subCategory}, ${startDate}::date, ${endDate}::date,
         ${totalDays}, ${requestedTime}, ${endTime}, ${durationHours},
-        ${reason}, ${attachmentName}, ${attachmentData}
+        ${reason}, ${attachmentName}, ${attachmentData}, ${initialStatus}, ${initialManagerStatus}
       )
       RETURNING
         *,
@@ -286,7 +326,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        message: "Request submitted successfully and is pending HR approval.",
+        message: needsManagerStep
+          ? `Request submitted! Step 1/2: Awaiting approval from ${managerName}, followed by HR final approval.`
+          : "Request submitted! Awaiting HR Admin final approval.",
         request: inserted[0],
       },
       { status: 201 }

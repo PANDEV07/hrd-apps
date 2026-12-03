@@ -10,9 +10,22 @@ export type RequestType =
   | "lembur"
   | "koreksi_absensi";
 
-export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+export type RequestStatus =
+  | "pending"
+  | "pending_manager"
+  | "pending_hr"
+  | "approved"
+  | "rejected"
+  | "cancelled";
 
-export type AttendanceApprovalStatus = "pending" | "approved" | "rejected";
+export type StageDecision = "pending" | "approved" | "rejected" | "skipped";
+
+export type AttendanceApprovalStatus =
+  | "pending"
+  | "pending_manager"
+  | "pending_hr"
+  | "approved"
+  | "rejected";
 
 export type AnnouncementCategory = "info" | "penting" | "acara";
 
@@ -59,6 +72,7 @@ export interface AttendanceRecord {
   department?: string;
   position?: string;
   manager_id?: number | null;
+  manager_name?: string | null;
   work_date: string;
   clock_in_at: string | null;
   clock_in_lat: number | null;
@@ -78,6 +92,11 @@ export interface AttendanceRecord {
   clock_out_note: string | null;
   work_mode: WorkMode;
   approval_status: AttendanceApprovalStatus;
+  manager_approval_status?: StageDecision;
+  manager_approved_by?: number | null;
+  manager_approver_name?: string | null;
+  manager_approved_at?: string | null;
+  manager_approval_note?: string | null;
   approved_by: number | null;
   approver_name?: string | null;
   approved_at: string | null;
@@ -106,6 +125,11 @@ export interface HrRequestRecord {
   attachment_name: string | null;
   attachment_data: string | null;
   status: RequestStatus;
+  manager_status?: StageDecision;
+  manager_reviewed_by?: number | null;
+  manager_reviewer_name?: string | null;
+  manager_reviewed_at?: string | null;
+  manager_note?: string | null;
   reviewed_by: number | null;
   reviewer_name?: string | null;
   reviewed_at: string | null;
@@ -172,8 +196,10 @@ export const REQUEST_TYPE_LABELS: Record<RequestType, string> = {
 };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
-  pending: "Pending Approval",
-  approved: "Approved",
+  pending: "Awaiting Manager",
+  pending_manager: "Awaiting Manager (0/2)",
+  pending_hr: "Awaiting HR (1/2)",
+  approved: "Approved (2/2)",
   rejected: "Rejected",
   cancelled: "Cancelled",
 };
@@ -182,8 +208,10 @@ export const ATTENDANCE_APPROVAL_LABELS: Record<
   AttendanceApprovalStatus,
   string
 > = {
-  pending: "Pending",
-  approved: "Approved",
+  pending: "Awaiting Manager",
+  pending_manager: "Awaiting Manager (0/2)",
+  pending_hr: "Awaiting HR (1/2)",
+  approved: "Approved (2/2)",
   rejected: "Rejected",
 };
 
