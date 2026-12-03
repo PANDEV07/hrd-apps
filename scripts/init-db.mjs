@@ -602,6 +602,15 @@ async function main() {
     WHERE a.user_id = u.id AND a.approval_status = 'pending'
   `;
 
+  // Performance indexes for fast filtering & reporting-tree joins
+  await sql`CREATE INDEX IF NOT EXISTS idx_users_manager_id ON users(manager_id)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_attendances_user_date ON attendances(user_id, work_date DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_attendances_approval ON attendances(approval_status)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_hr_requests_user_status ON hr_requests(user_id, status)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_hr_requests_status_created ON hr_requests(status, created_at DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_payrolls_user_month ON payrolls(user_id, period_month DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_payrolls_month ON payrolls(period_month)`;
+
   console.log("Inisialisasi & migrasi payroll Neon Postgres selesai!");
 }
 

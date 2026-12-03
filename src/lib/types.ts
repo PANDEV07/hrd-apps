@@ -80,6 +80,7 @@ export interface AttendanceRecord {
   clock_in_address: string | null;
   clock_in_distance_m: number | null;
   clock_in_photo: string | null;
+  has_clock_in_photo?: boolean;
   clock_in_status: "on_time" | "late" | null;
   clock_in_note: string | null;
   clock_out_at: string | null;
@@ -88,6 +89,7 @@ export interface AttendanceRecord {
   clock_out_address: string | null;
   clock_out_distance_m: number | null;
   clock_out_photo: string | null;
+  has_clock_out_photo?: boolean;
   clock_out_status: "normal" | "early_leave" | "overtime" | null;
   clock_out_note: string | null;
   work_mode: WorkMode;
@@ -124,6 +126,7 @@ export interface HrRequestRecord {
   reason: string;
   attachment_name: string | null;
   attachment_data: string | null;
+  has_attachment?: boolean;
   status: RequestStatus;
   manager_status?: StageDecision;
   manager_reviewed_by?: number | null;

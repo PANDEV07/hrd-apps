@@ -28,6 +28,12 @@ import {
   getJakartaDateString,
 } from "@/lib/time";
 import {
+  fetchWithCache,
+  getCached,
+  invalidateCache,
+  prefetchUrl,
+} from "@/lib/clientCache";
+import {
   ApprovalStepper,
   AttendanceApprovalBadge,
   AttendanceStatusBadge,
@@ -74,26 +80,41 @@ export function OrgTeamSection({
   );
 
   // Org state
-  const [members, setMembers] = useState<OrgMember[]>([]);
-  const [loadingOrg, setLoadingOrg] = useState(true);
+  const initialOrgCached = getCached<{ members?: OrgMember[] }>("/api/org");
+  const [members, setMembers] = useState<OrgMember[]>(
+    () => initialOrgCached?.members || []
+  );
+  const [loadingOrg, setLoadingOrg] = useState(() => !initialOrgCached);
   const [updatingManagerId, setUpdatingManagerId] = useState<number | null>(
     null
   );
 
   // Team Requests state
-  const [teamRequests, setTeamRequests] = useState<HrRequestRecord[]>([]);
-  const [loadingReq, setLoadingReq] = useState(false);
+  const initialTeamReqCached = getCached<{ requests?: HrRequestRecord[] }>(
+    "/api/requests?scope=team"
+  );
+  const [teamRequests, setTeamRequests] = useState<HrRequestRecord[]>(
+    () => initialTeamReqCached?.requests || []
+  );
+  const [loadingReq, setLoadingReq] = useState(() => !initialTeamReqCached);
   const [reviewReq, setReviewReq] = useState<HrRequestRecord | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [processingReq, setProcessingReq] = useState(false);
 
   // Team Attendance state
   const [month, setMonth] = useState(() => getJakartaDateString().slice(0, 7));
-  const [teamAttendance, setTeamAttendance] = useState<AttendanceRecord[]>([]);
-  const [loadingAtt, setLoadingAtt] = useState(false);
+  const initialTeamAttUrl = `/api/attendance?scope=team&month=${encodeURIComponent(month)}`;
+  const initialTeamAttCached = getCached<{ records?: AttendanceRecord[] }>(
+    initialTeamAttUrl
+  );
+  const [teamAttendance, setTeamAttendance] = useState<AttendanceRecord[]>(
+    () => initialTeamAttCached?.records || []
+  );
+  const [loadingAtt, setLoadingAtt] = useState(() => !initialTeamAttCached);
   const [reviewAtt, setReviewAtt] = useState<AttendanceRecord | null>(null);
   const [attNote, setAttNote] = useState("");
   const [processingAtt, setProcessingAtt] = useState(false);
+  const [loadingMedia, setLoadingMedia] = useState(false);
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -104,46 +125,123 @@ export function OrgTeamSection({
     setActiveTab(initialSubTab);
   }, [initialSubTab]);
 
-  const loadOrg = useCallback(async () => {
-    setLoadingOrg(true);
+  const loadOrg = useCallback(async (force = false) => {
+    const url = "/api/org";
+    const cached = !force ? getCached<{ members?: OrgMember[] }>(url) : null;
+    if (cached?.members) {
+      setMembers(cached.members);
+      setLoadingOrg(false);
+    } else if (!force) {
+      setLoadingOrg(true);
+    }
     try {
-      const res = await fetch("/api/org");
-      if (res.ok) {
-        const data = await res.json();
-        setMembers(data.members || []);
+      const data = await fetchWithCache<{ members?: OrgMember[] }>(url, {
+        force,
+      });
+      if (data?.members) {
+        setMembers(data.members);
       }
     } finally {
       setLoadingOrg(false);
     }
   }, []);
 
-  const loadTeamRequests = useCallback(async () => {
-    setLoadingReq(true);
+  const loadTeamRequests = useCallback(async (force = false) => {
+    const url = "/api/requests?scope=team";
+    const cached = !force
+      ? getCached<{ requests?: HrRequestRecord[] }>(url)
+      : null;
+    if (cached?.requests) {
+      setTeamRequests(cached.requests);
+      setLoadingReq(false);
+    } else if (!force) {
+      setLoadingReq(true);
+    }
     try {
-      const res = await fetch("/api/requests?scope=team");
-      if (res.ok) {
-        const data = await res.json();
-        setTeamRequests(data.requests || []);
+      const data = await fetchWithCache<{ requests?: HrRequestRecord[] }>(url, {
+        force,
+      });
+      if (data?.requests) {
+        setTeamRequests(data.requests);
       }
     } finally {
       setLoadingReq(false);
     }
   }, []);
 
-  const loadTeamAttendance = useCallback(async (selectedMonth: string) => {
-    setLoadingAtt(true);
+  const loadTeamAttendance = useCallback(
+    async (selectedMonth: string, force = false) => {
+      const url = `/api/attendance?scope=team&month=${encodeURIComponent(selectedMonth)}`;
+      const cached = !force
+        ? getCached<{ records?: AttendanceRecord[] }>(url)
+        : null;
+      if (cached?.records) {
+        setTeamAttendance(cached.records);
+        setLoadingAtt(false);
+      } else if (!force) {
+        setLoadingAtt(true);
+      }
+      try {
+        const data = await fetchWithCache<{ records?: AttendanceRecord[] }>(
+          url,
+          { force }
+        );
+        if (data?.records) {
+          setTeamAttendance(data.records);
+        }
+      } finally {
+        setLoadingAtt(false);
+      }
+    },
+    []
+  );
+
+  async function openRequestModal(req: HrRequestRecord) {
+    setReviewReq(req);
+    setReviewNote(req.manager_note || "");
+    if (!req.has_attachment || req.attachment_data) return;
+    setLoadingMedia(true);
     try {
-      const res = await fetch(
-        `/api/attendance?scope=team&month=${encodeURIComponent(selectedMonth)}`
-      );
+      const res = await fetch(`/api/requests/${req.id}`);
       if (res.ok) {
         const data = await res.json();
-        setTeamAttendance(data.records || []);
+        setReviewReq((prev) =>
+          prev && prev.id === req.id
+            ? { ...prev, attachment_data: data.attachment_data ?? null }
+            : prev
+        );
       }
     } finally {
-      setLoadingAtt(false);
+      setLoadingMedia(false);
     }
-  }, []);
+  }
+
+  async function openAttendanceModal(rec: AttendanceRecord) {
+    setReviewAtt(rec);
+    setAttNote(rec.manager_approval_note || "");
+    const needsPhotos =
+      (rec.has_clock_in_photo && !rec.clock_in_photo) ||
+      (rec.has_clock_out_photo && !rec.clock_out_photo);
+    if (!needsPhotos) return;
+    setLoadingMedia(true);
+    try {
+      const res = await fetch(`/api/attendance/${rec.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setReviewAtt((prev) =>
+          prev && prev.id === rec.id
+            ? {
+                ...prev,
+                clock_in_photo: data.clock_in_photo ?? prev.clock_in_photo,
+                clock_out_photo: data.clock_out_photo ?? prev.clock_out_photo,
+              }
+            : prev
+        );
+      }
+    } finally {
+      setLoadingMedia(false);
+    }
+  }
 
   useEffect(() => {
     if (activeTab === "org") loadOrg();
@@ -174,7 +272,9 @@ export function OrgTeamSection({
         return;
       }
       setFeedback({ type: "success", text: data.message });
-      await loadOrg();
+      invalidateCache("/api/org");
+      invalidateCache("/api/employees");
+      await loadOrg(true);
       onUpdated();
     } finally {
       setUpdatingManagerId(null);
@@ -202,7 +302,8 @@ export function OrgTeamSection({
       setFeedback({ type: "success", text: data.message });
       setReviewReq(null);
       setReviewNote("");
-      await loadTeamRequests();
+      invalidateCache("/api/requests");
+      await loadTeamRequests(true);
       onUpdated();
     } finally {
       setProcessingReq(false);
@@ -236,7 +337,8 @@ export function OrgTeamSection({
       setFeedback({ type: "success", text: data.message });
       setReviewAtt(null);
       setAttNote("");
-      await loadTeamAttendance(month);
+      invalidateCache("/api/attendance");
+      await loadTeamAttendance(month, true);
       onUpdated();
     } finally {
       setProcessingAtt(false);
@@ -356,6 +458,7 @@ export function OrgTeamSection({
           <>
             <button
               type="button"
+              onMouseEnter={() => prefetchUrl("/api/requests?scope=team")}
               onClick={() => {
                 setActiveTab("requests");
                 setFeedback(null);
@@ -371,6 +474,11 @@ export function OrgTeamSection({
             </button>
             <button
               type="button"
+              onMouseEnter={() =>
+                prefetchUrl(
+                  `/api/attendance?scope=team&month=${encodeURIComponent(month)}`
+                )
+              }
               onClick={() => {
                 setActiveTab("attendance");
                 setFeedback(null);
@@ -529,10 +637,7 @@ export function OrgTeamSection({
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => {
-                            setReviewReq(req);
-                            setReviewNote(req.manager_note || "");
-                          }}
+                          onClick={() => openRequestModal(req)}
                           className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer ${
                             req.status === "pending_manager" ||
                             req.status === "pending"
@@ -658,10 +763,7 @@ export function OrgTeamSection({
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => {
-                              setReviewAtt(rec);
-                              setAttNote(rec.manager_approval_note || "");
-                            }}
+                            onClick={() => openAttendanceModal(rec)}
                             className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -771,7 +873,7 @@ export function OrgTeamSection({
                 </p>
               </div>
 
-              {reviewReq.attachment_data && (
+              {reviewReq.attachment_data ? (
                 <div>
                   <p className="text-xs font-bold text-slate-500 uppercase mb-1.5">
                     Attachment ({reviewReq.attachment_name})
@@ -793,7 +895,9 @@ export function OrgTeamSection({
                     </a>
                   )}
                 </div>
-              )}
+              ) : reviewReq.has_attachment && loadingMedia ? (
+                <p className="text-xs text-slate-400">Loading attachment...</p>
+              ) : null}
 
               <ApprovalStepper
                 status={reviewReq.status}
@@ -901,7 +1005,9 @@ export function OrgTeamSection({
                     />
                   ) : (
                     <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                      No photo
+                      {loadingMedia && reviewAtt.has_clock_in_photo
+                        ? "Loading photo..."
+                        : "No photo"}
                     </div>
                   )}
                   <p className="text-xs text-slate-600">
@@ -939,7 +1045,9 @@ export function OrgTeamSection({
                     />
                   ) : (
                     <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                      Not clocked out yet
+                      {loadingMedia && reviewAtt.has_clock_out_photo
+                        ? "Loading photo..."
+                        : "Not clocked out yet"}
                     </div>
                   )}
                   <p className="text-xs text-slate-600">

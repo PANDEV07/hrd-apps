@@ -25,11 +25,13 @@ import {
   formatTimeWIB,
   getJakartaDateString,
 } from "@/lib/time";
+import { fetchWithCache, getCached, invalidateCache } from "@/lib/clientCache";
 import {
   ApprovalStepper,
   AttendanceApprovalBadge,
   AttendanceStatusBadge,
 } from "./StatusBadge";
+import { getCurrentWibTimeString, WibClock } from "./WibClock";
 
 interface AttendanceSectionProps {
   todayAttendance: AttendanceRecord | null;
@@ -42,7 +44,6 @@ export function AttendanceSection({
   settings,
   onUpdated,
 }: AttendanceSectionProps) {
-  const [clockText, setClockText] = useState("");
   const [workMode, setWorkMode] = useState<WorkMode>("WFO");
   const [note, setNote] = useState("");
 
@@ -73,29 +74,20 @@ export function AttendanceSection({
     text: string;
   } | null>(null);
   const [month, setMonth] = useState(() => getJakartaDateString().slice(0, 7));
-  const [history, setHistory] = useState<AttendanceRecord[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(true);
+  const initialHistoryUrl = `/api/attendance?scope=mine&month=${encodeURIComponent(month)}`;
+  const initialHistoryCached = getCached<{ records?: AttendanceRecord[] }>(
+    initialHistoryUrl
+  );
+  const [history, setHistory] = useState<AttendanceRecord[]>(
+    () => initialHistoryCached?.records || []
+  );
+  const [loadingHistory, setLoadingHistory] = useState(
+    () => !initialHistoryCached
+  );
   const [previewRecord, setPreviewRecord] = useState<AttendanceRecord | null>(
     null
   );
-
-  // Live WIB Clock
-  useEffect(() => {
-    const updateClock = () => {
-      const now = new Date();
-      const formatted = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Jakarta",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      }).format(now);
-      setClockText(formatted);
-    };
-    updateClock();
-    const timer = setInterval(updateClock, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const [loadingPhotos, setLoadingPhotos] = useState(false);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -146,20 +138,58 @@ export function AttendanceSection({
     detectLocation();
   }, [detectLocation]);
 
-  const loadHistory = useCallback(async (selectedMonth: string) => {
-    setLoadingHistory(true);
+  const loadHistory = useCallback(
+    async (selectedMonth: string, force = false) => {
+      const url = `/api/attendance?scope=mine&month=${encodeURIComponent(selectedMonth)}`;
+      const cached = !force
+        ? getCached<{ records?: AttendanceRecord[] }>(url)
+        : null;
+      if (cached?.records) {
+        setHistory(cached.records);
+        setLoadingHistory(false);
+      } else if (!force) {
+        setLoadingHistory(true);
+      }
+      try {
+        const data = await fetchWithCache<{ records?: AttendanceRecord[] }>(
+          url,
+          { force }
+        );
+        if (data?.records) {
+          setHistory(data.records);
+        }
+      } finally {
+        setLoadingHistory(false);
+      }
+    },
+    []
+  );
+
+  async function openPreviewRecord(rec: AttendanceRecord) {
+    setPreviewRecord(rec);
+    const needsPhotos =
+      (rec.has_clock_in_photo && !rec.clock_in_photo) ||
+      (rec.has_clock_out_photo && !rec.clock_out_photo);
+    if (!needsPhotos) return;
+    setLoadingPhotos(true);
     try {
-      const res = await fetch(
-        `/api/attendance?scope=mine&month=${encodeURIComponent(selectedMonth)}`
-      );
+      const res = await fetch(`/api/attendance/${rec.id}`);
       if (res.ok) {
         const data = await res.json();
-        setHistory(data.records || []);
+        setPreviewRecord((prev) =>
+          prev && prev.id === rec.id
+            ? {
+                ...prev,
+                clock_in_photo: data.clock_in_photo ?? prev.clock_in_photo,
+                clock_out_photo: data.clock_out_photo ?? prev.clock_out_photo,
+              }
+            : prev
+        );
       }
     } finally {
-      setLoadingHistory(false);
+      setLoadingPhotos(false);
     }
-  }, []);
+  }
 
   useEffect(() => {
     loadHistory(month);
@@ -225,7 +255,7 @@ export function AttendanceSection({
     ctx.fillRect(0, targetHeight - 30, targetWidth, 30);
     ctx.fillStyle = "#ffffff";
     ctx.font = "600 12px sans-serif";
-    const stamp = `${getJakartaDateString()} ${clockText} WIB${
+    const stamp = `${getJakartaDateString()} ${getCurrentWibTimeString()} WIB${
       coords ? ` • ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}` : ""
     }`;
     ctx.fillText(stamp, 10, targetHeight - 10);
@@ -336,7 +366,8 @@ export function AttendanceSection({
       });
       setCapturedPhoto(null);
       setNote("");
-      await loadHistory(month);
+      invalidateCache("/api/attendance");
+      await loadHistory(month, true);
       onUpdated();
     } catch {
       setFeedback({
@@ -358,7 +389,7 @@ export function AttendanceSection({
               {formatFullDateID()}
             </p>
             <p className="font-mono text-2xl font-extrabold tracking-wider">
-              {clockText || "--:--:--"}{" "}
+              <WibClock />{" "}
               <span className="text-xs font-sans font-semibold text-indigo-200">
                 WIB
               </span>
@@ -406,7 +437,7 @@ export function AttendanceSection({
             </div>
             <div className="bg-slate-900 text-white px-4 py-2 rounded-xl font-mono text-lg font-bold tracking-wider flex items-center gap-2">
               <Clock className="w-4 h-4 text-sky-400" />
-              <span>{clockText || "--:--:--"}</span>
+              <WibClock />
               <span className="text-xs font-sans font-medium text-slate-400">
                 WIB
               </span>
@@ -785,7 +816,7 @@ export function AttendanceSection({
             history.map((rec) => (
               <div
                 key={rec.id}
-                onClick={() => setPreviewRecord(rec)}
+                onClick={() => openPreviewRecord(rec)}
                 className="p-4 active:bg-slate-50 transition cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -913,7 +944,7 @@ export function AttendanceSection({
                     <td className="py-3.5 px-4 text-right">
                       <button
                         type="button"
-                        onClick={() => setPreviewRecord(rec)}
+                        onClick={() => openPreviewRecord(rec)}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -970,7 +1001,9 @@ export function AttendanceSection({
                   />
                 ) : (
                   <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                    No photo
+                    {loadingPhotos && previewRecord.has_clock_in_photo
+                      ? "Loading photo..."
+                      : "No photo"}
                   </div>
                 )}
                 <p className="text-sm font-bold text-slate-900">
@@ -1016,7 +1049,9 @@ export function AttendanceSection({
                   />
                 ) : (
                   <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                    Not clocked out yet
+                    {loadingPhotos && previewRecord.has_clock_out_photo
+                      ? "Loading photo..."
+                      : "Not clocked out yet"}
                   </div>
                 )}
                 <p className="text-sm font-bold text-slate-900">

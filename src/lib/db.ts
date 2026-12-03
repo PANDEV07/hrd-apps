@@ -49,6 +49,19 @@ export async function ensureDatabaseInitialized(): Promise<void> {
   _initPromise = (async () => {
     const sql = getSql();
 
+    // Fast 1-query check: skip all 30+ DDL statements if schema is already up-to-date
+    const schemaCheck = await sql`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'hr_requests'
+          AND column_name = 'manager_status'
+      ) AS ready
+    `;
+    if ((schemaCheck[0] as { ready?: boolean })?.ready) {
+      return;
+    }
+
     await sql`
       CREATE TABLE IF NOT EXISTS company_settings (
         id INTEGER PRIMARY KEY CHECK (id = 1),

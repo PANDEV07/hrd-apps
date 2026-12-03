@@ -1,8 +1,73 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const auth = await getSessionAuth();
+    if (!auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const { id } = await context.params;
+    const attendanceId = Number(id);
+    if (!Number.isInteger(attendanceId) || attendanceId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid attendance ID." },
+        { status: 400 }
+      );
+    }
+
+    const sql = getSql();
+    const rows = await sql`
+      SELECT
+        a.id, a.user_id, a.clock_in_photo, a.clock_out_photo,
+        u.manager_id, mgr.manager_id AS grand_manager_id
+      FROM attendances a
+      JOIN users u ON u.id = a.user_id
+      LEFT JOIN users mgr ON mgr.id = u.manager_id
+      WHERE a.id = ${attendanceId}
+      LIMIT 1
+    `;
+    if (rows.length === 0) {
+      return NextResponse.json(
+        { error: "Attendance record not found." },
+        { status: 404 }
+      );
+    }
+    const row = rows[0] as {
+      id: number;
+      user_id: number;
+      clock_in_photo: string | null;
+      clock_out_photo: string | null;
+      manager_id: number | null;
+      grand_manager_id: number | null;
+    };
+    const allowed =
+      auth.role === "hrd" ||
+      row.user_id === auth.id ||
+      row.manager_id === auth.id ||
+      row.grand_manager_id === auth.id;
+    if (!allowed) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    return NextResponse.json({
+      id: row.id,
+      clock_in_photo: row.clock_in_photo,
+      clock_out_photo: row.clock_out_photo,
+    });
+  } catch (err) {
+    console.error("GET /api/attendance/[id] error:", err);
+    return NextResponse.json(
+      { error: "Failed to load attendance photos." },
+      { status: 500 }
+    );
+  }
+}
 
 export async function PATCH(
   request: Request,

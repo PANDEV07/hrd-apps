@@ -9,6 +9,7 @@ import type {
 } from "@/lib/types";
 import { formatMonthLabelID, formatRupiah } from "@/lib/types";
 import { downloadPayslipPdf } from "@/lib/payslipPdf";
+import { fetchWithCache, getCached } from "@/lib/clientCache";
 import { PayrollStatusBadge } from "./StatusBadge";
 import { PayslipModal } from "./PayslipModal";
 
@@ -18,22 +19,31 @@ interface PayslipSectionProps {
 }
 
 export function PayslipSection({ user, settings }: PayslipSectionProps) {
-  const [payrolls, setPayrolls] = useState<PayrollRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cacheUrl = "/api/payrolls?scope=mine";
+  const initialCached = getCached<{ payrolls?: PayrollRecord[] }>(cacheUrl);
+  const [payrolls, setPayrolls] = useState<PayrollRecord[]>(
+    () => initialCached?.payrolls || []
+  );
+  const [loading, setLoading] = useState(() => !initialCached);
   const [selectedSlip, setSelectedSlip] = useState<PayrollRecord | null>(null);
 
   const loadPayslips = useCallback(async () => {
-    setLoading(true);
+    const cached = getCached<{ payrolls?: PayrollRecord[] }>(cacheUrl);
+    if (cached?.payrolls) {
+      setPayrolls(cached.payrolls);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
-      const res = await fetch("/api/payrolls?scope=mine");
-      if (res.ok) {
-        const data = await res.json();
-        setPayrolls(data.payrolls || []);
+      const data = await fetchWithCache<{ payrolls?: PayrollRecord[] }>(cacheUrl);
+      if (data?.payrolls) {
+        setPayrolls(data.payrolls);
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cacheUrl]);
 
   useEffect(() => {
     loadPayslips();

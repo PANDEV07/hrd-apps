@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
 import { calculateInclusiveDays, timeToMinutes } from "@/lib/time";
 import type { RequestType } from "@/lib/types";
@@ -17,12 +17,11 @@ const ALLOWED_TYPES: RequestType[] = [
 
 export async function GET(request: Request) {
   try {
-    const user = await getCurrentUser();
+    const user = await getSessionAuth();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await ensureDatabaseInitialized();
     const sql = getSql();
     const { searchParams } = new URL(request.url);
     const scope = searchParams.get("scope") || "mine";
@@ -35,9 +34,15 @@ export async function GET(request: Request) {
     const rows = isAll
       ? await sql`
           SELECT
-            r.*,
+            r.id, r.user_id, r.request_type, r.sub_category,
             TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date,
             TO_CHAR(r.end_date, 'YYYY-MM-DD') AS end_date,
+            r.total_days, r.requested_time, r.end_time, r.duration_hours,
+            r.reason, r.attachment_name,
+            NULL::text AS attachment_data,
+            (r.attachment_data IS NOT NULL) AS has_attachment,
+            r.status, r.manager_status, r.manager_reviewed_by, r.manager_reviewed_at, r.manager_note,
+            r.reviewed_by, r.reviewed_at, r.review_note, r.created_at,
             u.name AS employee_name,
             u.employee_code,
             u.department,
@@ -63,9 +68,15 @@ export async function GET(request: Request) {
       : isTeam
         ? await sql`
             SELECT
-              r.*,
+              r.id, r.user_id, r.request_type, r.sub_category,
               TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date,
               TO_CHAR(r.end_date, 'YYYY-MM-DD') AS end_date,
+              r.total_days, r.requested_time, r.end_time, r.duration_hours,
+              r.reason, r.attachment_name,
+              NULL::text AS attachment_data,
+              (r.attachment_data IS NOT NULL) AS has_attachment,
+              r.status, r.manager_status, r.manager_reviewed_by, r.manager_reviewed_at, r.manager_note,
+              r.reviewed_by, r.reviewed_at, r.review_note, r.created_at,
               u.name AS employee_name,
               u.employee_code,
               u.department,
@@ -91,9 +102,15 @@ export async function GET(request: Request) {
           `
         : await sql`
             SELECT
-              r.*,
+              r.id, r.user_id, r.request_type, r.sub_category,
               TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date,
               TO_CHAR(r.end_date, 'YYYY-MM-DD') AS end_date,
+              r.total_days, r.requested_time, r.end_time, r.duration_hours,
+              r.reason, r.attachment_name,
+              NULL::text AS attachment_data,
+              (r.attachment_data IS NOT NULL) AS has_attachment,
+              r.status, r.manager_status, r.manager_reviewed_by, r.manager_reviewed_at, r.manager_note,
+              r.reviewed_by, r.reviewed_at, r.review_note, r.created_at,
               u.name AS employee_name,
               u.employee_code,
               u.department,

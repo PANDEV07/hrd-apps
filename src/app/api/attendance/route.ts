@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
 import {
   calculateDistanceMeters,
@@ -13,12 +13,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const user = await getCurrentUser();
+    const user = await getSessionAuth();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await ensureDatabaseInitialized();
     const sql = getSql();
     const { searchParams } = new URL(request.url);
     const scope = searchParams.get("scope") || "mine";
@@ -33,8 +32,16 @@ export async function GET(request: Request) {
       if (dateFilter) {
         records = await sql`
           SELECT
-            a.*,
-            TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date,
+            a.id, a.user_id, TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date,
+            a.clock_in_at, a.clock_in_lat, a.clock_in_lng, a.clock_in_address, a.clock_in_distance_m,
+            NULL::text AS clock_in_photo, (a.clock_in_photo IS NOT NULL) AS has_clock_in_photo,
+            a.clock_in_status, a.clock_in_note,
+            a.clock_out_at, a.clock_out_lat, a.clock_out_lng, a.clock_out_address, a.clock_out_distance_m,
+            NULL::text AS clock_out_photo, (a.clock_out_photo IS NOT NULL) AS has_clock_out_photo,
+            a.clock_out_status, a.clock_out_note,
+            a.work_mode, a.approval_status, a.manager_approval_status,
+            a.manager_approved_by, a.manager_approved_at, a.manager_approval_note,
+            a.approved_by, a.approved_at, a.approval_note, a.created_at,
             u.name AS employee_name,
             u.employee_code,
             u.department,
@@ -54,8 +61,16 @@ export async function GET(request: Request) {
       } else {
         records = await sql`
           SELECT
-            a.*,
-            TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date,
+            a.id, a.user_id, TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date,
+            a.clock_in_at, a.clock_in_lat, a.clock_in_lng, a.clock_in_address, a.clock_in_distance_m,
+            NULL::text AS clock_in_photo, (a.clock_in_photo IS NOT NULL) AS has_clock_in_photo,
+            a.clock_in_status, a.clock_in_note,
+            a.clock_out_at, a.clock_out_lat, a.clock_out_lng, a.clock_out_address, a.clock_out_distance_m,
+            NULL::text AS clock_out_photo, (a.clock_out_photo IS NOT NULL) AS has_clock_out_photo,
+            a.clock_out_status, a.clock_out_note,
+            a.work_mode, a.approval_status, a.manager_approval_status,
+            a.manager_approved_by, a.manager_approved_at, a.manager_approval_note,
+            a.approved_by, a.approved_at, a.approval_note, a.created_at,
             u.name AS employee_name,
             u.employee_code,
             u.department,
@@ -84,8 +99,16 @@ export async function GET(request: Request) {
     } else if (isTeam) {
       records = await sql`
         SELECT
-          a.*,
-          TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date,
+          a.id, a.user_id, TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date,
+          a.clock_in_at, a.clock_in_lat, a.clock_in_lng, a.clock_in_address, a.clock_in_distance_m,
+          NULL::text AS clock_in_photo, (a.clock_in_photo IS NOT NULL) AS has_clock_in_photo,
+          a.clock_in_status, a.clock_in_note,
+          a.clock_out_at, a.clock_out_lat, a.clock_out_lng, a.clock_out_address, a.clock_out_distance_m,
+          NULL::text AS clock_out_photo, (a.clock_out_photo IS NOT NULL) AS has_clock_out_photo,
+          a.clock_out_status, a.clock_out_note,
+          a.work_mode, a.approval_status, a.manager_approval_status,
+          a.manager_approved_by, a.manager_approved_at, a.manager_approval_note,
+          a.approved_by, a.approved_at, a.approval_note, a.created_at,
           u.name AS employee_name,
           u.employee_code,
           u.department,
@@ -114,8 +137,16 @@ export async function GET(request: Request) {
     } else {
       records = await sql`
         SELECT
-          a.*,
-          TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date,
+          a.id, a.user_id, TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date,
+          a.clock_in_at, a.clock_in_lat, a.clock_in_lng, a.clock_in_address, a.clock_in_distance_m,
+          NULL::text AS clock_in_photo, (a.clock_in_photo IS NOT NULL) AS has_clock_in_photo,
+          a.clock_in_status, a.clock_in_note,
+          a.clock_out_at, a.clock_out_lat, a.clock_out_lng, a.clock_out_address, a.clock_out_distance_m,
+          NULL::text AS clock_out_photo, (a.clock_out_photo IS NOT NULL) AS has_clock_out_photo,
+          a.clock_out_status, a.clock_out_note,
+          a.work_mode, a.approval_status, a.manager_approval_status,
+          a.manager_approved_by, a.manager_approved_at, a.manager_approval_note,
+          a.approved_by, a.approved_at, a.approval_note, a.created_at,
           u.name AS employee_name,
           u.employee_code,
           u.department,

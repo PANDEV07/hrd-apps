@@ -1,10 +1,69 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
 import { timeToMinutes } from "@/lib/time";
 import type { CompanySettings } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const auth = await getSessionAuth();
+    if (!auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const { id } = await context.params;
+    const requestId = Number(id);
+    if (!Number.isInteger(requestId) || requestId <= 0) {
+      return NextResponse.json({ error: "Invalid request ID." }, { status: 400 });
+    }
+
+    const sql = getSql();
+    const rows = await sql`
+      SELECT
+        r.id, r.user_id, r.attachment_name, r.attachment_data,
+        u.manager_id, mgr.manager_id AS grand_manager_id
+      FROM hr_requests r
+      JOIN users u ON u.id = r.user_id
+      LEFT JOIN users mgr ON mgr.id = u.manager_id
+      WHERE r.id = ${requestId}
+      LIMIT 1
+    `;
+    if (rows.length === 0) {
+      return NextResponse.json({ error: "Request not found." }, { status: 404 });
+    }
+    const row = rows[0] as {
+      id: number;
+      user_id: number;
+      attachment_name: string | null;
+      attachment_data: string | null;
+      manager_id: number | null;
+      grand_manager_id: number | null;
+    };
+    const allowed =
+      auth.role === "hrd" ||
+      row.user_id === auth.id ||
+      row.manager_id === auth.id ||
+      row.grand_manager_id === auth.id;
+    if (!allowed) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    return NextResponse.json({
+      id: row.id,
+      attachment_name: row.attachment_name,
+      attachment_data: row.attachment_data,
+    });
+  } catch (err) {
+    console.error("GET /api/requests/[id] error:", err);
+    return NextResponse.json(
+      { error: "Failed to load attachment." },
+      { status: 500 }
+    );
+  }
+}
 
 export async function PATCH(
   request: Request,

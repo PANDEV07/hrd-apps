@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { getSql, ensureDatabaseInitialized } from "./db";
-import type { UserProfile } from "./types";
+import type { UserProfile, UserRole } from "./types";
 
 const SESSION_COOKIE_NAME = "hrd_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -97,6 +97,25 @@ export async function setSessionCookie(userId: number, role: string) {
 export async function clearSessionCookie() {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
+}
+
+/**
+ * Fast, zero-DB-query session check using HMAC-signed HTTP-only cookie.
+ * Use on read-only API routes to avoid an extra DB round-trip on every menu switch.
+ */
+export async function getSessionAuth(): Promise<{
+  id: number;
+  role: UserRole;
+} | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return null;
+  const payload = verifySessionToken(token);
+  if (!payload) return null;
+  return {
+    id: payload.uid,
+    role: payload.role === "hrd" ? "hrd" : "employee",
+  };
 }
 
 export async function getCurrentUser(): Promise<UserProfile | null> {

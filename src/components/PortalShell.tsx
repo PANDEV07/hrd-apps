@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertCircle,
   Banknote,
@@ -24,13 +25,25 @@ import type {
   RequestType,
   UserProfile,
 } from "@/lib/types";
+import { getJakartaDateString } from "@/lib/time";
+import { clearAllCache, prefetchUrl } from "@/lib/clientCache";
 import { LoginView } from "./LoginView";
 import { DashboardHome, type PortalTab } from "./DashboardHome";
 import { AttendanceSection } from "./AttendanceSection";
 import { RequestFormSection } from "./RequestFormSection";
 import { PayslipSection } from "./PayslipSection";
 import { OrgTeamSection } from "./OrgTeamSection";
-import { HrdAdminSection } from "./HrdAdminSection";
+
+const HrdAdminSection = dynamic(
+  () => import("./HrdAdminSection").then((m) => m.HrdAdminSection),
+  {
+    loading: () => (
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-sm text-slate-400">
+        Loading HR Admin Console...
+      </div>
+    ),
+  }
+);
 
 interface SessionData {
   databaseConfigured: boolean;
@@ -114,26 +127,73 @@ export function PortalShell() {
     loadSession();
   }, [loadSession]);
 
+  const prefetchTabData = useCallback(
+    (tab: PortalTab) => {
+      if (!session?.user) return;
+      const month = getJakartaDateString().slice(0, 7);
+      if (tab === "attendance") {
+        prefetchUrl(`/api/attendance?scope=mine&month=${encodeURIComponent(month)}`);
+      } else if (tab === "leave") {
+        prefetchUrl("/api/requests?scope=mine");
+      } else if (tab === "payslip") {
+        prefetchUrl("/api/payrolls?scope=mine");
+      } else if (tab === "org") {
+        prefetchUrl("/api/org");
+        if ((session.summary?.team?.directReportsCount || 0) > 0) {
+          prefetchUrl("/api/requests?scope=team");
+          prefetchUrl(`/api/attendance?scope=team&month=${encodeURIComponent(month)}`);
+        }
+      } else if (tab === "hrd" && session.user.role === "hrd") {
+        prefetchUrl("/api/requests?scope=all&type=all&status=all");
+        prefetchUrl(`/api/attendance?scope=all&month=${encodeURIComponent(month)}`);
+        prefetchUrl("/api/employees");
+      }
+    },
+    [session?.user, session?.summary?.team?.directReportsCount]
+  );
+
+  // Warm up primary menu data quietly in the background after login so switching tabs is instant
+  useEffect(() => {
+    if (!session?.user) return;
+    const month = getJakartaDateString().slice(0, 7);
+    const timer = setTimeout(() => {
+      prefetchUrl(`/api/attendance?scope=mine&month=${encodeURIComponent(month)}`);
+      prefetchUrl("/api/requests?scope=mine");
+      prefetchUrl("/api/payrolls?scope=mine");
+      prefetchUrl("/api/org");
+      if ((session.summary?.team?.directReportsCount || 0) > 0) {
+        prefetchUrl("/api/requests?scope=team");
+      }
+      if (session.user?.role === "hrd") {
+        prefetchUrl("/api/requests?scope=all&type=all&status=all");
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [session?.user, session?.summary?.team?.directReportsCount]);
+
   function handleNavigate(
     tab: PortalTab,
     leaveType?: RequestType,
     targetOrgTab?: "org" | "requests" | "attendance"
   ) {
-    if (leaveType) {
-      setSelectedLeaveType(leaveType);
-    }
-    if (targetOrgTab) {
-      setOrgSubTab(targetOrgTab);
-    } else if (tab === "org") {
-      setOrgSubTab("org");
-    }
-    setActiveTab(tab);
+    startTransition(() => {
+      if (leaveType) {
+        setSelectedLeaveType(leaveType);
+      }
+      if (targetOrgTab) {
+        setOrgSubTab(targetOrgTab);
+      } else if (tab === "org") {
+        setOrgSubTab("org");
+      }
+      setActiveTab(tab);
+    });
     if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     }
   }
 
   async function handleLogout() {
+    clearAllCache();
     await fetch("/api/auth/logout", { method: "POST" });
     setActiveTab("dashboard");
     await loadSession();
@@ -198,7 +258,10 @@ export function PortalShell() {
     return (
       <LoginView
         databaseConfigured={session?.databaseConfigured ?? true}
-        onLoginSuccess={loadSession}
+        onLoginSuccess={() => {
+          clearAllCache();
+          loadSession();
+        }}
       />
     );
   }
@@ -301,6 +364,8 @@ export function PortalShell() {
               <button
                 key={item.id}
                 type="button"
+                onMouseEnter={() => prefetchTabData(item.id)}
+                onFocus={() => prefetchTabData(item.id)}
                 onClick={() => handleNavigate(item.id)}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold text-left whitespace-nowrap transition cursor-pointer ${
                   active
@@ -559,6 +624,7 @@ export function PortalShell() {
                 <button
                   key={item.id}
                   type="button"
+                  onTouchStart={() => prefetchTabData(item.id)}
                   onClick={() => handleNavigate(item.id)}
                   className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl transition active:scale-95 ${
                     active ? "text-indigo-600" : "text-slate-500"

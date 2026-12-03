@@ -15,6 +15,7 @@ import type { CompanySettings, PayrollRecord, PayrollStatus } from "@/lib/types"
 import { formatMonthLabelID, formatRupiah } from "@/lib/types";
 import { getJakartaDateString } from "@/lib/time";
 import { downloadPayslipPdf } from "@/lib/payslipPdf";
+import { fetchWithCache, getCached, invalidateCache } from "@/lib/clientCache";
 import { PayrollStatusBadge } from "./StatusBadge";
 import { PayslipModal } from "./PayslipModal";
 
@@ -25,8 +26,12 @@ interface HrdPayrollTabProps {
 
 export function HrdPayrollTab({ settings, onFeedback }: HrdPayrollTabProps) {
   const [month, setMonth] = useState(() => getJakartaDateString().slice(0, 7));
-  const [payrolls, setPayrolls] = useState<PayrollRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialUrl = `/api/payrolls?scope=all&month=${encodeURIComponent(month)}`;
+  const initialCached = getCached<{ payrolls?: PayrollRecord[] }>(initialUrl);
+  const [payrolls, setPayrolls] = useState<PayrollRecord[]>(
+    () => initialCached?.payrolls || []
+  );
+  const [loading, setLoading] = useState(() => !initialCached);
   const [generating, setGenerating] = useState(false);
 
   const [editing, setEditing] = useState<PayrollRecord | null>(null);
@@ -44,15 +49,21 @@ export function HrdPayrollTab({ settings, onFeedback }: HrdPayrollTabProps) {
 
   const [previewSlip, setPreviewSlip] = useState<PayrollRecord | null>(null);
 
-  const loadPayrolls = useCallback(async (selectedMonth: string) => {
-    setLoading(true);
+  const loadPayrolls = useCallback(async (selectedMonth: string, force = false) => {
+    const url = `/api/payrolls?scope=all&month=${encodeURIComponent(selectedMonth)}`;
+    const cached = !force ? getCached<{ payrolls?: PayrollRecord[] }>(url) : null;
+    if (cached?.payrolls) {
+      setPayrolls(cached.payrolls);
+      setLoading(false);
+    } else if (!force) {
+      setLoading(true);
+    }
     try {
-      const res = await fetch(
-        `/api/payrolls?scope=all&month=${encodeURIComponent(selectedMonth)}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        setPayrolls(data.payrolls || []);
+      const data = await fetchWithCache<{ payrolls?: PayrollRecord[] }>(url, {
+        force,
+      });
+      if (data?.payrolls) {
+        setPayrolls(data.payrolls);
       }
     } finally {
       setLoading(false);
@@ -80,7 +91,8 @@ export function HrdPayrollTab({ settings, onFeedback }: HrdPayrollTabProps) {
         return;
       }
       onFeedback({ type: "success", text: data.message });
-      await loadPayrolls(month);
+      invalidateCache("/api/payrolls");
+      await loadPayrolls(month, true);
     } finally {
       setGenerating(false);
     }
@@ -101,7 +113,8 @@ export function HrdPayrollTab({ settings, onFeedback }: HrdPayrollTabProps) {
       return;
     }
     onFeedback({ type: "success", text: data.message });
-    await loadPayrolls(month);
+    invalidateCache("/api/payrolls");
+    await loadPayrolls(month, true);
   }
 
   function openEditModal(p: PayrollRecord) {
@@ -137,7 +150,8 @@ export function HrdPayrollTab({ settings, onFeedback }: HrdPayrollTabProps) {
     }
     onFeedback({ type: "success", text: data.message });
     setEditing(null);
-    await loadPayrolls(month);
+    invalidateCache("/api/payrolls");
+    await loadPayrolls(month, true);
   }
 
   async function handleQuickStatus(id: number, status: PayrollStatus) {
@@ -149,7 +163,8 @@ export function HrdPayrollTab({ settings, onFeedback }: HrdPayrollTabProps) {
     const data = await res.json();
     if (res.ok) {
       onFeedback({ type: "success", text: data.message });
-      await loadPayrolls(month);
+      invalidateCache("/api/payrolls");
+      await loadPayrolls(month, true);
     }
   }
 

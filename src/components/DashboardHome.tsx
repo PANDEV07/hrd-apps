@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowRight,
   Banknote,
@@ -36,6 +36,7 @@ import {
   PayrollStatusBadge,
 } from "./StatusBadge";
 import { PayslipModal } from "./PayslipModal";
+import { WibClock } from "./WibClock";
 
 export type PortalTab =
   | "dashboard"
@@ -86,24 +87,7 @@ export function DashboardHome({
   summary,
   onNavigate,
 }: DashboardHomeProps) {
-  const [clockText, setClockText] = useState("");
   const [viewPayslip, setViewPayslip] = useState<PayrollRecord | null>(null);
-
-  useEffect(() => {
-    const tick = () => {
-      const formatted = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Jakarta",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      }).format(new Date());
-      setClockText(formatted);
-    };
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, []);
 
   const remainingLeave = Math.max(
     0,
@@ -193,7 +177,7 @@ export function DashboardHome({
                 WIB Time
               </p>
               <p className="font-mono text-lg sm:text-xl font-extrabold tracking-wider leading-tight">
-                {clockText || "--:--:--"}
+                <WibClock />
               </p>
             </div>
 

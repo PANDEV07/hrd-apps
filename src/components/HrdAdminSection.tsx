@@ -39,6 +39,12 @@ import {
   getJakartaDateString,
 } from "@/lib/time";
 import {
+  fetchWithCache,
+  getCached,
+  invalidateCache,
+  prefetchUrl,
+} from "@/lib/clientCache";
+import {
   AnnouncementCategoryBadge,
   ApprovalStepper,
   AttendanceApprovalBadge,
@@ -64,24 +70,41 @@ export function HrdAdminSection({
   >("approvals");
 
   // Approvals state
-  const [requests, setRequests] = useState<HrRequestRecord[]>([]);
+  const initialReqUrl = "/api/requests?scope=all&type=all&status=all";
+  const initialReqCached = getCached<{ requests?: HrRequestRecord[] }>(
+    initialReqUrl
+  );
+  const [requests, setRequests] = useState<HrRequestRecord[]>(
+    () => initialReqCached?.requests || []
+  );
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [loadingReq, setLoadingReq] = useState(true);
+  const [loadingReq, setLoadingReq] = useState(() => !initialReqCached);
   const [reviewTarget, setReviewTarget] = useState<HrRequestRecord | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [processingId, setProcessingId] = useState<number | null>(null);
 
   // Attendance recap state
   const [month, setMonth] = useState(() => getJakartaDateString().slice(0, 7));
-  const [attendanceList, setAttendanceList] = useState<AttendanceRecord[]>([]);
-  const [loadingAtt, setLoadingAtt] = useState(false);
+  const initialAttCached = getCached<{ records?: AttendanceRecord[] }>(
+    `/api/attendance?scope=all&month=${encodeURIComponent(month)}`
+  );
+  const [attendanceList, setAttendanceList] = useState<AttendanceRecord[]>(
+    () => initialAttCached?.records || []
+  );
+  const [loadingAtt, setLoadingAtt] = useState(() => !initialAttCached);
   const [previewAtt, setPreviewAtt] = useState<AttendanceRecord | null>(null);
   const [attReviewNote, setAttReviewNote] = useState("");
+  const [loadingMedia, setLoadingMedia] = useState(false);
 
   // Employees state
-  const [employees, setEmployees] = useState<UserProfile[]>([]);
-  const [loadingEmp, setLoadingEmp] = useState(false);
+  const initialEmpCached = getCached<{ employees?: UserProfile[] }>(
+    "/api/employees"
+  );
+  const [employees, setEmployees] = useState<UserProfile[]>(
+    () => initialEmpCached?.employees || []
+  );
+  const [loadingEmp, setLoadingEmp] = useState(() => !initialEmpCached);
   const [showAddEmp, setShowAddEmp] = useState(false);
   const [empForm, setEmpForm] = useState({
     employee_code: "",
@@ -164,64 +187,157 @@ export function HrdAdminSection({
     }
   }, [settings]);
 
-  const loadRequests = useCallback(async () => {
-    setLoadingReq(true);
-    try {
+  const loadRequests = useCallback(
+    async (force = false) => {
       const params = new URLSearchParams({
         scope: "all",
         type: typeFilter,
         status: statusFilter,
       });
-      const res = await fetch(`/api/requests?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setRequests(data.requests || []);
+      const url = `/api/requests?${params.toString()}`;
+      const cached = !force
+        ? getCached<{ requests?: HrRequestRecord[] }>(url)
+        : null;
+      if (cached?.requests) {
+        setRequests(cached.requests);
+        setLoadingReq(false);
+      } else if (!force) {
+        setLoadingReq(true);
       }
-    } finally {
-      setLoadingReq(false);
-    }
-  }, [typeFilter, statusFilter]);
-
-  const loadAttendance = useCallback(async (selectedMonth: string) => {
-    setLoadingAtt(true);
-    try {
-      const res = await fetch(
-        `/api/attendance?scope=all&month=${encodeURIComponent(selectedMonth)}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        setAttendanceList(data.records || []);
+      try {
+        const data = await fetchWithCache<{ requests?: HrRequestRecord[] }>(
+          url,
+          { force }
+        );
+        if (data?.requests) {
+          setRequests(data.requests);
+        }
+      } finally {
+        setLoadingReq(false);
       }
-    } finally {
-      setLoadingAtt(false);
-    }
-  }, []);
+    },
+    [typeFilter, statusFilter]
+  );
 
-  const loadEmployees = useCallback(async () => {
-    setLoadingEmp(true);
+  const loadAttendance = useCallback(
+    async (selectedMonth: string, force = false) => {
+      const url = `/api/attendance?scope=all&month=${encodeURIComponent(selectedMonth)}`;
+      const cached = !force
+        ? getCached<{ records?: AttendanceRecord[] }>(url)
+        : null;
+      if (cached?.records) {
+        setAttendanceList(cached.records);
+        setLoadingAtt(false);
+      } else if (!force) {
+        setLoadingAtt(true);
+      }
+      try {
+        const data = await fetchWithCache<{ records?: AttendanceRecord[] }>(
+          url,
+          { force }
+        );
+        if (data?.records) {
+          setAttendanceList(data.records);
+        }
+      } finally {
+        setLoadingAtt(false);
+      }
+    },
+    []
+  );
+
+  const loadEmployees = useCallback(async (force = false) => {
+    const url = "/api/employees";
+    const cached = !force
+      ? getCached<{ employees?: UserProfile[] }>(url)
+      : null;
+    if (cached?.employees) {
+      setEmployees(cached.employees);
+      setLoadingEmp(false);
+    } else if (!force) {
+      setLoadingEmp(true);
+    }
     try {
-      const res = await fetch("/api/employees");
-      if (res.ok) {
-        const data = await res.json();
-        setEmployees(data.employees || []);
+      const data = await fetchWithCache<{ employees?: UserProfile[] }>(url, {
+        force,
+      });
+      if (data?.employees) {
+        setEmployees(data.employees);
       }
     } finally {
       setLoadingEmp(false);
     }
   }, []);
 
-  const loadAnnouncements = useCallback(async () => {
-    setLoadingAnn(true);
+  const loadAnnouncements = useCallback(async (force = false) => {
+    const url = "/api/announcements";
+    const cached = !force
+      ? getCached<{ announcements?: AnnouncementRecord[] }>(url)
+      : null;
+    if (cached?.announcements) {
+      setAnnouncements(cached.announcements);
+      setLoadingAnn(false);
+    } else if (!force) {
+      setLoadingAnn(true);
+    }
     try {
-      const res = await fetch("/api/announcements");
-      if (res.ok) {
-        const data = await res.json();
-        setAnnouncements(data.announcements || []);
+      const data = await fetchWithCache<{
+        announcements?: AnnouncementRecord[];
+      }>(url, { force });
+      if (data?.announcements) {
+        setAnnouncements(data.announcements);
       }
     } finally {
       setLoadingAnn(false);
     }
   }, []);
+
+  async function openReviewModal(req: HrRequestRecord) {
+    setReviewTarget(req);
+    setReviewNote(req.review_note || "");
+    if (!req.has_attachment || req.attachment_data) return;
+    setLoadingMedia(true);
+    try {
+      const res = await fetch(`/api/requests/${req.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setReviewTarget((prev) =>
+          prev && prev.id === req.id
+            ? { ...prev, attachment_data: data.attachment_data ?? null }
+            : prev
+        );
+      }
+    } finally {
+      setLoadingMedia(false);
+    }
+  }
+
+  async function openAttModal(rec: AttendanceRecord) {
+    setPreviewAtt(rec);
+    setAttReviewNote(rec.approval_note || "");
+    const needsPhotos =
+      (rec.has_clock_in_photo && !rec.clock_in_photo) ||
+      (rec.has_clock_out_photo && !rec.clock_out_photo);
+    if (!needsPhotos) return;
+    setLoadingMedia(true);
+    try {
+      const res = await fetch(`/api/attendance/${rec.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPreviewAtt((prev) =>
+          prev && prev.id === rec.id
+            ? {
+                ...prev,
+                clock_in_photo: data.clock_in_photo ?? prev.clock_in_photo,
+                clock_out_photo: data.clock_out_photo ?? prev.clock_out_photo,
+              }
+            : prev
+        );
+      }
+    } finally {
+      setLoadingMedia(false);
+    }
+  }
 
   useEffect(() => {
     if (activeTab === "approvals") loadRequests();
@@ -258,7 +374,9 @@ export function HrdAdminSection({
       setFeedback({ type: "success", text: data.message });
       setReviewTarget(null);
       setReviewNote("");
-      await loadRequests();
+      invalidateCache("/api/requests");
+      invalidateCache("/api/attendance");
+      await loadRequests(true);
       onUpdated();
     } finally {
       setProcessingId(null);
@@ -298,7 +416,9 @@ export function HrdAdminSection({
       overtime_rate_per_hour: 35000,
       late_penalty_per_day: 25000,
     });
-    await loadEmployees();
+    invalidateCache("/api/employees");
+    invalidateCache("/api/org");
+    await loadEmployees(true);
     onUpdated();
   }
 
@@ -342,7 +462,8 @@ export function HrdAdminSection({
     setFeedback({ type: "success", text: data.message });
     setPreviewAtt(null);
     setAttReviewNote("");
-    await loadAttendance(month);
+    invalidateCache("/api/attendance");
+    await loadAttendance(month, true);
     onUpdated();
   }
 
@@ -365,7 +486,9 @@ export function HrdAdminSection({
     }
     setFeedback({ type: "success", text: data.message });
     setEditingEmp(null);
-    await loadEmployees();
+    invalidateCache("/api/employees");
+    invalidateCache("/api/org");
+    await loadEmployees(true);
     onUpdated();
   }
 
@@ -388,7 +511,9 @@ export function HrdAdminSection({
       return;
     }
     setFeedback({ type: "success", text: data.message });
-    await loadEmployees();
+    invalidateCache("/api/employees");
+    invalidateCache("/api/org");
+    await loadEmployees(true);
     onUpdated();
   }
 
@@ -438,7 +563,8 @@ export function HrdAdminSection({
     }
     setFeedback({ type: "success", text: data.message });
     setAnnForm({ title: "", content: "", category: "info", is_pinned: false });
-    await loadAnnouncements();
+    invalidateCache("/api/announcements");
+    await loadAnnouncements(true);
     onUpdated();
   }
 
@@ -449,7 +575,8 @@ export function HrdAdminSection({
       body: JSON.stringify({ is_pinned: !ann.is_pinned }),
     });
     if (res.ok) {
-      await loadAnnouncements();
+      invalidateCache("/api/announcements");
+      await loadAnnouncements(true);
       onUpdated();
     }
   }
@@ -458,7 +585,8 @@ export function HrdAdminSection({
     const res = await fetch(`/api/announcements/${id}`, { method: "DELETE" });
     if (res.ok) {
       setFeedback({ type: "success", text: "Announcement deleted successfully." });
-      await loadAnnouncements();
+      invalidateCache("/api/announcements");
+      await loadAnnouncements(true);
       onUpdated();
     }
   }
@@ -559,6 +687,11 @@ export function HrdAdminSection({
         </button>
         <button
           type="button"
+          onMouseEnter={() =>
+            prefetchUrl(
+              `/api/attendance?scope=all&month=${encodeURIComponent(month)}`
+            )
+          }
           onClick={() => {
             setActiveTab("attendance");
             setFeedback(null);
@@ -574,6 +707,11 @@ export function HrdAdminSection({
         </button>
         <button
           type="button"
+          onMouseEnter={() =>
+            prefetchUrl(
+              `/api/payrolls?scope=all&month=${encodeURIComponent(month)}`
+            )
+          }
           onClick={() => {
             setActiveTab("payroll");
             setFeedback(null);
@@ -589,6 +727,7 @@ export function HrdAdminSection({
         </button>
         <button
           type="button"
+          onMouseEnter={() => prefetchUrl("/api/employees")}
           onClick={() => {
             setActiveTab("employees");
             setFeedback(null);
@@ -604,6 +743,7 @@ export function HrdAdminSection({
         </button>
         <button
           type="button"
+          onMouseEnter={() => prefetchUrl("/api/announcements")}
           onClick={() => {
             setActiveTab("announcements");
             setFeedback(null);
@@ -764,10 +904,7 @@ export function HrdAdminSection({
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => {
-                            setReviewTarget(req);
-                            setReviewNote(req.review_note || "");
-                          }}
+                          onClick={() => openReviewModal(req)}
                           className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer ${
                             req.status === "pending_hr"
                               ? "bg-indigo-600 hover:bg-indigo-700 text-white"
@@ -913,10 +1050,7 @@ export function HrdAdminSection({
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => {
-                            setPreviewAtt(rec);
-                            setAttReviewNote(rec.approval_note || "");
-                          }}
+                          onClick={() => openAttModal(rec)}
                           className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg cursor-pointer ${
                             rec.approval_status === "pending_hr"
                               ? "bg-indigo-600 hover:bg-indigo-700 text-white"
@@ -1683,7 +1817,7 @@ export function HrdAdminSection({
                 </p>
               </div>
 
-              {reviewTarget.attachment_data && (
+              {reviewTarget.attachment_data ? (
                 <div>
                   <p className="text-xs font-bold text-slate-500 uppercase mb-1.5">
                     Attachment ({reviewTarget.attachment_name})
@@ -1705,7 +1839,9 @@ export function HrdAdminSection({
                     </a>
                   )}
                 </div>
-              )}
+              ) : reviewTarget.has_attachment && loadingMedia ? (
+                <p className="text-xs text-slate-400">Loading attachment...</p>
+              ) : null}
 
               {reviewTarget.status === "pending_hr" && (
                 <>
@@ -2106,7 +2242,9 @@ export function HrdAdminSection({
                   />
                 ) : (
                   <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                    No photo
+                    {loadingMedia && previewAtt.has_clock_in_photo
+                      ? "Loading photo..."
+                      : "No photo"}
                   </div>
                 )}
                 <p className="text-xs text-slate-600">
@@ -2137,7 +2275,9 @@ export function HrdAdminSection({
                   />
                 ) : (
                   <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                    Not clocked out yet
+                    {loadingMedia && previewAtt.has_clock_out_photo
+                      ? "Loading photo..."
+                      : "Not clocked out yet"}
                   </div>
                 )}
                 <p className="text-xs text-slate-600">

@@ -25,6 +25,7 @@ import {
   getJakartaDateString,
   timeToMinutes,
 } from "@/lib/time";
+import { fetchWithCache, getCached, invalidateCache } from "@/lib/clientCache";
 import { RequestStatusBadge, RequestTypeBadge } from "./StatusBadge";
 
 interface RequestFormSectionProps {
@@ -141,13 +142,18 @@ export function RequestFormSection({
     text: string;
   } | null>(null);
 
-  const [requests, setRequests] = useState<HrRequestRecord[]>([]);
+  const reqCacheUrl = "/api/requests?scope=mine";
+  const initialReqCached = getCached<{ requests?: HrRequestRecord[] }>(reqCacheUrl);
+  const [requests, setRequests] = useState<HrRequestRecord[]>(
+    () => initialReqCached?.requests || []
+  );
   const [historyFilter, setHistoryFilter] = useState<string>("all");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialReqCached);
   const [previewAttachment, setPreviewAttachment] = useState<{
     name: string;
     data: string;
   } | null>(null);
+  const [loadingAttachment, setLoadingAttachment] = useState(false);
 
   const applyDefaultsForType = useCallback((nextType: RequestType) => {
     setRequestType(nextType);
@@ -176,18 +182,53 @@ export function RequestFormSection({
     setFeedback(null);
   }
 
-  const loadRequests = useCallback(async () => {
-    setLoading(true);
+  const loadRequests = useCallback(async (force = false) => {
+    const cached = !force
+      ? getCached<{ requests?: HrRequestRecord[] }>(reqCacheUrl)
+      : null;
+    if (cached?.requests) {
+      setRequests(cached.requests);
+      setLoading(false);
+    } else if (!force) {
+      setLoading(true);
+    }
     try {
-      const res = await fetch("/api/requests?scope=mine");
-      if (res.ok) {
-        const data = await res.json();
-        setRequests(data.requests || []);
+      const data = await fetchWithCache<{ requests?: HrRequestRecord[] }>(
+        reqCacheUrl,
+        { force }
+      );
+      if (data?.requests) {
+        setRequests(data.requests);
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [reqCacheUrl]);
+
+  async function openAttachmentPreview(req: HrRequestRecord) {
+    if (req.attachment_data && req.attachment_name) {
+      setPreviewAttachment({
+        name: req.attachment_name,
+        data: req.attachment_data,
+      });
+      return;
+    }
+    setLoadingAttachment(true);
+    try {
+      const res = await fetch(`/api/requests/${req.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.attachment_data) {
+          setPreviewAttachment({
+            name: data.attachment_name || req.attachment_name || "Attachment",
+            data: data.attachment_data,
+          });
+        }
+      }
+    } finally {
+      setLoadingAttachment(false);
+    }
+  }
 
   useEffect(() => {
     loadRequests();
@@ -257,7 +298,8 @@ export function RequestFormSection({
       setReason("");
       setAttachmentName(null);
       setAttachmentData(null);
-      await loadRequests();
+      invalidateCache("/api/requests");
+      await loadRequests(true);
       onUpdated();
     } catch {
       setFeedback({
@@ -277,7 +319,8 @@ export function RequestFormSection({
         body: JSON.stringify({ action: "cancel" }),
       });
       if (res.ok) {
-        await loadRequests();
+        invalidateCache("/api/requests");
+        await loadRequests(true);
         onUpdated();
       }
     } catch {
@@ -881,21 +924,18 @@ export function RequestFormSection({
                       <p className="text-xs text-slate-700 line-clamp-2">
                         {req.reason}
                       </p>
-                      {req.attachment_data && req.attachment_name && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreviewAttachment({
-                              name: req.attachment_name!,
-                              data: req.attachment_data!,
-                            })
-                          }
-                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
-                        >
-                          <FileText className="w-3 h-3" />
-                          {req.attachment_name}
-                        </button>
-                      )}
+                      {(req.has_attachment || req.attachment_data) &&
+                        req.attachment_name && (
+                          <button
+                            type="button"
+                            disabled={loadingAttachment}
+                            onClick={() => openAttachmentPreview(req)}
+                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                          >
+                            <FileText className="w-3 h-3" />
+                            {req.attachment_name}
+                          </button>
+                        )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <RequestStatusBadge status={req.status} />

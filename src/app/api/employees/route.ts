@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser, hashPassword } from "@/lib/auth";
+import { getCurrentUser, getSessionAuth, hashPassword } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const user = await getCurrentUser();
+    const user = await getSessionAuth();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -17,7 +17,6 @@ export async function GET() {
       );
     }
 
-    await ensureDatabaseInitialized();
     const sql = getSql();
     const employees = await sql`
       SELECT
