@@ -249,6 +249,67 @@ async function main() {
     }
   }
 
+  // Seed demo payrolls (Published & Paid) if payrolls table is empty so PDF download can be tested right away
+  const [{ total: payrollTotal }] = await sql`
+    SELECT COUNT(*)::int AS total FROM payrolls
+  `;
+  if (payrollTotal === 0) {
+    const allUsers = await sql`
+      SELECT id, employee_code, base_salary, allowance, overtime_rate_per_hour, late_penalty_per_day
+      FROM users
+      WHERE is_active = TRUE
+    `;
+    const hrd = allUsers.find((u) => u.employee_code === "HRD-001") ?? allUsers[0];
+    const generatedBy = hrd?.id ?? null;
+
+    const demoPeriods = [
+      {
+        month: "2026-11",
+        status: "paid",
+        presentDays: 21,
+        otHours: 4,
+        bonus: 500000,
+        lateCount: 0,
+        note: "Transferred via BCA payroll batch (November 2026)",
+      },
+      {
+        month: "2026-12",
+        status: "published",
+        presentDays: 22,
+        otHours: 3.5,
+        bonus: 750000,
+        lateCount: 1,
+        note: "Year-end performance bonus included",
+      },
+    ];
+
+    for (const u of allUsers) {
+      for (const p of demoPeriods) {
+        const base = Number(u.base_salary || 5000000);
+        const allow = Number(u.allowance || 500000);
+        const otPay = Math.round(p.otHours * Number(u.overtime_rate_per_hour || 35000));
+        const lateDed = p.lateCount * Number(u.late_penalty_per_day || 25000);
+        const bpjsDed = Math.round(base * 0.03);
+        const net = Math.max(0, base + allow + otPay + p.bonus - lateDed - bpjsDed);
+
+        await sql`
+          INSERT INTO payrolls (
+            user_id, period_month, base_salary, allowance, overtime_hours, overtime_pay,
+            bonus, late_count, late_deduction, bpjs_deduction, other_deduction,
+            net_salary, present_days, status, note, generated_by, published_at
+          )
+          VALUES (
+            ${u.id}, ${p.month}, ${base}, ${allow}, ${p.otHours}, ${otPay},
+            ${p.bonus}, ${p.lateCount}, ${lateDed}, ${bpjsDed}, 0,
+            ${net}, ${p.presentDays}, ${p.status}, ${p.note}, ${generatedBy}, NOW()
+          )
+          ON CONFLICT (user_id, period_month) DO NOTHING
+        `;
+      }
+    }
+    console.log("Demo payroll & slip gaji berhasil dibuat untuk semua karyawan (2026-11 Paid & 2026-12 Published).");
+  }
+
   console.log("Inisialisasi & migrasi payroll Neon Postgres selesai!");
 }
 
