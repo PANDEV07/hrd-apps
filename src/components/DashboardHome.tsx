@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Download,
+  Eye,
   FileEdit,
   Megaphone,
   Pin,
@@ -21,22 +23,34 @@ import type {
   AnnouncementRecord,
   AttendanceRecord,
   CompanySettings,
+  PayrollRecord,
   RequestType,
   UserProfile,
 } from "@/lib/types";
+import { formatMonthLabelID, formatRupiah } from "@/lib/types";
 import { formatDateID, formatFullDateID, formatTimeWIB } from "@/lib/time";
+import { downloadPayslipPdf } from "@/lib/payslipPdf";
 import {
   AnnouncementCategoryBadge,
   AttendanceStatusBadge,
+  PayrollStatusBadge,
 } from "./StatusBadge";
+import { PayslipModal } from "./PayslipModal";
 
-export type PortalTab = "dashboard" | "attendance" | "leave" | "payslip" | "hrd";
+export type PortalTab =
+  | "dashboard"
+  | "attendance"
+  | "leave"
+  | "payslip"
+  | "org"
+  | "hrd";
 
 interface DashboardHomeProps {
   user: UserProfile;
   settings: CompanySettings | null;
   todayAttendance: AttendanceRecord | null;
   announcements: AnnouncementRecord[];
+  latestPayslip: PayrollRecord | null;
   summary: {
     myPendingRequests: number;
     monthAttendance: {
@@ -44,13 +58,22 @@ interface DashboardHomeProps {
       on_time_days: number;
       late_days: number;
     };
+    team?: {
+      directReportsCount: number;
+      pendingRequests: number;
+      pendingAttendances: number;
+    };
     hrd: {
       pendingRequests: number;
       presentToday: number;
       totalEmployees: number;
     } | null;
   };
-  onNavigate: (tab: PortalTab, leaveType?: RequestType) => void;
+  onNavigate: (
+    tab: PortalTab,
+    leaveType?: RequestType,
+    orgSubTab?: "org" | "requests" | "attendance"
+  ) => void;
 }
 
 export function DashboardHome({
@@ -58,10 +81,12 @@ export function DashboardHome({
   settings,
   todayAttendance,
   announcements,
+  latestPayslip,
   summary,
   onNavigate,
 }: DashboardHomeProps) {
   const [clockText, setClockText] = useState("");
+  const [viewPayslip, setViewPayslip] = useState<PayrollRecord | null>(null);
 
   useEffect(() => {
     const tick = () => {
@@ -157,6 +182,7 @@ export function DashboardHome({
             </h1>
             <p className="text-xs sm:text-sm text-indigo-100 mt-0.5">
               {user.position} • {user.department} ({user.employee_code})
+              {user.manager_name ? ` • Reports to ${user.manager_name}` : ""}
             </p>
           </div>
 
@@ -287,6 +313,94 @@ export function DashboardHome({
         </div>
       </div>
 
+      {/* Latest Salary / Payslip Ready Banner (shown once salary is published or paid) */}
+      {latestPayslip && (
+        <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <Banknote className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs sm:text-sm font-bold text-emerald-950">
+                  Salary Issued — {formatMonthLabelID(latestPayslip.period_month)}
+                </p>
+                <PayrollStatusBadge status={latestPayslip.status} />
+              </div>
+              <p className="text-xs text-emerald-800 mt-0.5">
+                Take Home Pay:{" "}
+                <strong className="font-extrabold">
+                  {formatRupiah(latestPayslip.net_salary)}
+                </strong>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewPayslip(latestPayslip)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-emerald-100/70 text-emerald-900 border border-emerald-300 text-xs font-bold cursor-pointer transition"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              View
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadPayslipPdf(latestPayslip, settings)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-xs transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download PDF
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Direct Manager Team Approvals Strip */}
+      {summary.team && summary.team.directReportsCount > 0 && (
+        <div className="bg-indigo-50/80 border border-indigo-200 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-indigo-900">
+              <span className="font-bold">
+                My Team ({summary.team.directReportsCount})
+              </span>
+              <span>
+                Pending requests:{" "}
+                <strong className="text-indigo-700">
+                  {summary.team.pendingRequests}
+                </strong>
+              </span>
+              <span>
+                Pending attendance:{" "}
+                <strong className="text-amber-700">
+                  {summary.team.pendingAttendances}
+                </strong>
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate("org", undefined, "requests")}
+              className="px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-100/70 text-indigo-800 border border-indigo-200 text-xs font-bold cursor-pointer"
+            >
+              Team Requests
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate("org", undefined, "attendance")}
+              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+            >
+              Team Attendance
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* HR Admin Compact Strip */}
       {user.role === "hrd" && summary.hrd && (
         <div className="bg-slate-900 text-white rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -416,6 +530,14 @@ export function DashboardHome({
           )}
         </div>
       </div>
+
+      {viewPayslip && (
+        <PayslipModal
+          payroll={viewPayslip}
+          settings={settings}
+          onClose={() => setViewPayslip(null)}
+        />
+      )}
     </div>
   );
 }

@@ -109,6 +109,37 @@ export async function PATCH(
       0,
       Math.round(Number(body.late_penalty_per_day ?? 25000) || 0)
     );
+    const managerId =
+      body.manager_id === null || body.manager_id === "" || body.manager_id === undefined
+        ? null
+        : Number(body.manager_id);
+
+    if (managerId === targetId) {
+      return NextResponse.json(
+        { error: "An employee cannot be their own direct manager." },
+        { status: 400 }
+      );
+    }
+
+    if (managerId !== null && Number.isInteger(managerId)) {
+      const allUsers = await sql`SELECT id, manager_id FROM users`;
+      const parentMap = new Map<number, number | null>();
+      for (const u of allUsers) {
+        parentMap.set(u.id as number, (u.manager_id as number | null) ?? null);
+      }
+      let cursor: number | null = managerId;
+      const visited = new Set<number>([targetId]);
+      while (cursor !== null) {
+        if (visited.has(cursor)) {
+          return NextResponse.json(
+            { error: "Circular reporting chain detected." },
+            { status: 400 }
+          );
+        }
+        visited.add(cursor);
+        cursor = parentMap.get(cursor) ?? null;
+      }
+    }
 
     if (!employeeCode || !name || !email || !department || !position) {
       return NextResponse.json(
@@ -133,6 +164,7 @@ export async function PATCH(
         role = ${role},
         department = ${department},
         position = ${position},
+        manager_id = ${managerId !== null && Number.isInteger(managerId) ? managerId : null},
         annual_leave_quota = ${annualLeaveQuota},
         annual_leave_used = ${annualLeaveUsed},
         base_salary = ${baseSalary},
@@ -141,7 +173,7 @@ export async function PATCH(
         late_penalty_per_day = ${latePenalty}
       WHERE id = ${targetId}
       RETURNING
-        id, employee_code, name, email, role, department, position,
+        id, employee_code, name, email, role, department, position, manager_id,
         annual_leave_quota, annual_leave_used, base_salary, allowance,
         overtime_rate_per_hour, late_penalty_per_day, is_active, created_at
     `;

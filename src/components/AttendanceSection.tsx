@@ -25,7 +25,10 @@ import {
   formatTimeWIB,
   getJakartaDateString,
 } from "@/lib/time";
-import { AttendanceStatusBadge } from "./StatusBadge";
+import {
+  AttendanceApprovalBadge,
+  AttendanceStatusBadge,
+} from "./StatusBadge";
 
 interface AttendanceSectionProps {
   todayAttendance: AttendanceRecord | null;
@@ -792,6 +795,7 @@ export function AttendanceSection({
                     <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700">
                       {WORK_MODE_LABELS[rec.work_mode] || rec.work_mode}
                     </span>
+                    <AttendanceApprovalBadge status={rec.approval_status} />
                   </div>
                   <span className="text-xs font-bold text-indigo-600 inline-flex items-center gap-1">
                     <Eye className="w-3.5 h-3.5" />
@@ -839,55 +843,66 @@ export function AttendanceSection({
             <thead>
               <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
                 <th className="py-3 px-5">Date</th>
-                <th className="py-3 px-4">Mode</th>
-                <th className="py-3 px-4">Clock In</th>
-                <th className="py-3 px-4">In Status</th>
-                <th className="py-3 px-4">Clock Out</th>
-                <th className="py-3 px-4">Out Status</th>
+                <th className="py-3 px-3">Mode</th>
+                <th className="py-3 px-3">Clock In</th>
+                <th className="py-3 px-3">Clock Out</th>
+                <th className="py-3 px-3">Approval</th>
                 <th className="py-3 px-4 text-right">Proof</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {loadingHistory ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
                     Loading attendance history...
                   </td>
                 </tr>
               ) : history.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
                     No attendance records for this month.
                   </td>
                 </tr>
               ) : (
                 history.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3.5 px-5 font-semibold text-slate-900 whitespace-nowrap">
+                    <td className="py-3.5 px-5 font-semibold text-slate-900 whitespace-nowrap text-xs">
                       {formatDateID(rec.work_date)}
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="py-3.5 px-3">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700">
                         {WORK_MODE_LABELS[rec.work_mode] || rec.work_mode}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">
-                      {formatTimeWIB(rec.clock_in_at)}
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <p className="font-mono text-xs text-slate-800 font-semibold">
+                        {formatTimeWIB(rec.clock_in_at)}
+                      </p>
+                      <div className="mt-1">
+                        <AttendanceStatusBadge
+                          status={rec.clock_in_status}
+                          type="in"
+                        />
+                      </div>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <AttendanceStatusBadge
-                        status={rec.clock_in_status}
-                        type="in"
-                      />
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <p className="font-mono text-xs text-slate-800 font-semibold">
+                        {formatTimeWIB(rec.clock_out_at)}
+                      </p>
+                      <div className="mt-1">
+                        <AttendanceStatusBadge
+                          status={rec.clock_out_status}
+                          type="out"
+                        />
+                      </div>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">
-                      {formatTimeWIB(rec.clock_out_at)}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <AttendanceStatusBadge
-                        status={rec.clock_out_status}
-                        type="out"
-                      />
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <AttendanceApprovalBadge status={rec.approval_status} />
+                      {rec.approver_name && (
+                        <p className="text-[10px] text-slate-400 mt-0.5">
+                          by {rec.approver_name}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <button

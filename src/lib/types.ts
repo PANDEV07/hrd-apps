@@ -12,6 +12,8 @@ export type RequestType =
 
 export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled";
 
+export type AttendanceApprovalStatus = "pending" | "approved" | "rejected";
+
 export type AnnouncementCategory = "info" | "penting" | "acara";
 
 export type PayrollStatus = "draft" | "published" | "paid";
@@ -24,6 +26,8 @@ export interface UserProfile {
   role: UserRole;
   department: string;
   position: string;
+  manager_id: number | null;
+  manager_name?: string | null;
   annual_leave_quota: number;
   annual_leave_used: number;
   base_salary: number;
@@ -34,6 +38,19 @@ export interface UserProfile {
   created_at: string;
 }
 
+export interface OrgMember {
+  id: number;
+  employee_code: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  department: string;
+  position: string;
+  manager_id: number | null;
+  manager_name: string | null;
+  is_active: boolean;
+}
+
 export interface AttendanceRecord {
   id: number;
   user_id: number;
@@ -41,6 +58,7 @@ export interface AttendanceRecord {
   employee_code?: string;
   department?: string;
   position?: string;
+  manager_id?: number | null;
   work_date: string;
   clock_in_at: string | null;
   clock_in_lat: number | null;
@@ -59,6 +77,11 @@ export interface AttendanceRecord {
   clock_out_status: "normal" | "early_leave" | "overtime" | null;
   clock_out_note: string | null;
   work_mode: WorkMode;
+  approval_status: AttendanceApprovalStatus;
+  approved_by: number | null;
+  approver_name?: string | null;
+  approved_at: string | null;
+  approval_note: string | null;
   created_at: string;
 }
 
@@ -69,6 +92,8 @@ export interface HrRequestRecord {
   employee_code?: string;
   department?: string;
   position?: string;
+  manager_id?: number | null;
+  manager_name?: string | null;
   request_type: RequestType;
   sub_category: string | null;
   start_date: string;
@@ -151,6 +176,15 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   approved: "Approved",
   rejected: "Rejected",
   cancelled: "Cancelled",
+};
+
+export const ATTENDANCE_APPROVAL_LABELS: Record<
+  AttendanceApprovalStatus,
+  string
+> = {
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Rejected",
 };
 
 export const ANNOUNCEMENT_CATEGORY_LABELS: Record<AnnouncementCategory, string> = {

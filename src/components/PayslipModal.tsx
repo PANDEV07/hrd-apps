@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Printer, X } from "lucide-react";
+import { Building2, Download, Printer, X } from "lucide-react";
 import type { CompanySettings, PayrollRecord } from "@/lib/types";
 import {
   formatMonthLabelID,
@@ -8,6 +8,7 @@ import {
   PAYROLL_STATUS_LABELS,
 } from "@/lib/types";
 import { formatDateID } from "@/lib/time";
+import { downloadPayslipPdf } from "@/lib/payslipPdf";
 
 interface PayslipModalProps {
   payroll: PayrollRecord;
@@ -42,11 +43,19 @@ export function PayslipModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => downloadPayslipPdf(payroll, settings)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
             >
+              <Download className="w-3.5 h-3.5" />
+              Download PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer"
+            >
               <Printer className="w-3.5 h-3.5" />
-              Print / Save PDF
+              <span className="hidden sm:inline">Print</span>
             </button>
             <button
               type="button"

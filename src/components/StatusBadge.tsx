@@ -2,12 +2,14 @@
 
 import type {
   AnnouncementCategory,
+  AttendanceApprovalStatus,
   PayrollStatus,
   RequestStatus,
   RequestType,
 } from "@/lib/types";
 import {
   ANNOUNCEMENT_CATEGORY_LABELS,
+  ATTENDANCE_APPROVAL_LABELS,
   PAYROLL_STATUS_LABELS,
   REQUEST_STATUS_LABELS,
   REQUEST_TYPE_LABELS,
@@ -81,6 +83,28 @@ export function PayrollStatusBadge({ status }: { status: PayrollStatus }) {
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[status]}`}
     >
       {PAYROLL_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+export function AttendanceApprovalBadge({
+  status,
+}: {
+  status: AttendanceApprovalStatus | string | null | undefined;
+}) {
+  const safe: AttendanceApprovalStatus =
+    status === "approved" || status === "rejected" ? status : "pending";
+  const styles: Record<AttendanceApprovalStatus, string> = {
+    pending: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    approved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    rejected: "bg-rose-50 text-rose-700 ring-rose-600/20",
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[safe]}`}
+    >
+      {ATTENDANCE_APPROVAL_LABELS[safe]}
     </span>
   );
 }

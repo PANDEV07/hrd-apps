@@ -21,11 +21,13 @@ export async function GET() {
     const sql = getSql();
     const employees = await sql`
       SELECT
-        id, employee_code, name, email, role, department, position,
-        annual_leave_quota, annual_leave_used, base_salary, allowance,
-        overtime_rate_per_hour, late_penalty_per_day, is_active, created_at
-      FROM users
-      ORDER BY is_active DESC, role DESC, name ASC
+        u.id, u.employee_code, u.name, u.email, u.role, u.department, u.position,
+        u.manager_id, m.name AS manager_name,
+        u.annual_leave_quota, u.annual_leave_used, u.base_salary, u.allowance,
+        u.overtime_rate_per_hour, u.late_penalty_per_day, u.is_active, u.created_at
+      FROM users u
+      LEFT JOIN users m ON m.id = u.manager_id
+      ORDER BY u.is_active DESC, u.role DESC, u.name ASC
     `;
 
     return NextResponse.json({ employees });
@@ -73,6 +75,10 @@ export async function POST(request: Request) {
       0,
       Math.round(Number(body.late_penalty_per_day ?? 25000) || 0)
     );
+    const managerId =
+      body.manager_id === null || body.manager_id === "" || body.manager_id === undefined
+        ? null
+        : Number(body.manager_id) || null;
 
     if (!employeeCode || !name || !email || password.length < 6 || !department || !position) {
       return NextResponse.json(
@@ -87,15 +93,15 @@ export async function POST(request: Request) {
     const passwordHash = hashPassword(password);
     const inserted = await sql`
       INSERT INTO users (
-        employee_code, name, email, password_hash, role, department, position,
+        employee_code, name, email, password_hash, role, department, position, manager_id,
         annual_leave_quota, base_salary, allowance, overtime_rate_per_hour, late_penalty_per_day
       )
       VALUES (
-        ${employeeCode}, ${name}, ${email}, ${passwordHash}, ${role}, ${department}, ${position},
+        ${employeeCode}, ${name}, ${email}, ${passwordHash}, ${role}, ${department}, ${position}, ${managerId},
         ${annualLeaveQuota}, ${baseSalary}, ${allowance}, ${overtimeRate}, ${latePenalty}
       )
       RETURNING
-        id, employee_code, name, email, role, department, position,
+        id, employee_code, name, email, role, department, position, manager_id,
         annual_leave_quota, annual_leave_used, base_salary, allowance,
         overtime_rate_per_hour, late_penalty_per_day, is_active, created_at
     `;

@@ -30,6 +30,7 @@ export async function GET(request: Request) {
     const statusFilter = searchParams.get("status");
 
     const isAll = scope === "all" && user.role === "hrd";
+    const isTeam = scope === "team";
 
     const rows = isAll
       ? await sql`
@@ -41,32 +42,61 @@ export async function GET(request: Request) {
             u.employee_code,
             u.department,
             u.position,
+            u.manager_id,
+            mgr.name AS manager_name,
             rev.name AS reviewer_name
           FROM hr_requests r
           JOIN users u ON u.id = r.user_id
+          LEFT JOIN users mgr ON mgr.id = u.manager_id
           LEFT JOIN users rev ON rev.id = r.reviewed_by
           ORDER BY
             CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END,
             r.created_at DESC
           LIMIT 250
         `
-      : await sql`
-          SELECT
-            r.*,
-            TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date,
-            TO_CHAR(r.end_date, 'YYYY-MM-DD') AS end_date,
-            u.name AS employee_name,
-            u.employee_code,
-            u.department,
-            u.position,
-            rev.name AS reviewer_name
-          FROM hr_requests r
-          JOIN users u ON u.id = r.user_id
-          LEFT JOIN users rev ON rev.id = r.reviewed_by
-          WHERE r.user_id = ${user.id}
-          ORDER BY r.created_at DESC
-          LIMIT 150
-        `;
+      : isTeam
+        ? await sql`
+            SELECT
+              r.*,
+              TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date,
+              TO_CHAR(r.end_date, 'YYYY-MM-DD') AS end_date,
+              u.name AS employee_name,
+              u.employee_code,
+              u.department,
+              u.position,
+              u.manager_id,
+              mgr.name AS manager_name,
+              rev.name AS reviewer_name
+            FROM hr_requests r
+            JOIN users u ON u.id = r.user_id
+            LEFT JOIN users mgr ON mgr.id = u.manager_id
+            LEFT JOIN users rev ON rev.id = r.reviewed_by
+            WHERE u.manager_id = ${user.id}
+            ORDER BY
+              CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END,
+              r.created_at DESC
+            LIMIT 200
+          `
+        : await sql`
+            SELECT
+              r.*,
+              TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date,
+              TO_CHAR(r.end_date, 'YYYY-MM-DD') AS end_date,
+              u.name AS employee_name,
+              u.employee_code,
+              u.department,
+              u.position,
+              u.manager_id,
+              mgr.name AS manager_name,
+              rev.name AS reviewer_name
+            FROM hr_requests r
+            JOIN users u ON u.id = r.user_id
+            LEFT JOIN users mgr ON mgr.id = u.manager_id
+            LEFT JOIN users rev ON rev.id = r.reviewed_by
+            WHERE r.user_id = ${user.id}
+            ORDER BY r.created_at DESC
+            LIMIT 150
+          `;
 
     const filtered = rows.filter((item) => {
       if (typeFilter && typeFilter !== "all" && item.request_type !== typeFilter) {

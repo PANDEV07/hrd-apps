@@ -61,6 +61,7 @@ async function main() {
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS allowance INTEGER NOT NULL DEFAULT 500000`;
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS overtime_rate_per_hour INTEGER NOT NULL DEFAULT 35000`;
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS late_penalty_per_day INTEGER NOT NULL DEFAULT 25000`;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS manager_id INTEGER REFERENCES users(id) ON DELETE SET NULL`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS attendances (
@@ -84,10 +85,19 @@ async function main() {
       clock_out_status VARCHAR(20),
       clock_out_note TEXT,
       work_mode VARCHAR(20) NOT NULL DEFAULT 'WFO',
+      approval_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+      approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      approved_at TIMESTAMPTZ,
+      approval_note TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (user_id, work_date)
     )
   `;
+
+  await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) NOT NULL DEFAULT 'pending'`;
+  await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL`;
+  await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approval_note TEXT`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS hr_requests (
@@ -217,6 +227,27 @@ async function main() {
       content = 'Daily attendance, leave requests, sick leave, permissions, overtime, attendance corrections, and monthly payslips are now available directly in this portal.'
     WHERE title = 'Selamat Datang di Portal HRD Online'
   `;
+
+  // Assign default org reporting line for demo users if no manager is assigned yet
+  const [{ assignedCount }] = await sql`
+    SELECT COUNT(*)::int AS "assignedCount" FROM users WHERE manager_id IS NOT NULL
+  `;
+  if (assignedCount === 0) {
+    const hrdRows = await sql`SELECT id FROM users WHERE employee_code = 'HRD-001' LIMIT 1`;
+    const emp1Rows = await sql`SELECT id FROM users WHERE employee_code = 'EMP-001' LIMIT 1`;
+    const hrdId = hrdRows[0]?.id;
+    const emp1Id = emp1Rows[0]?.id;
+    if (hrdId && emp1Id) {
+      // HRD-001 (Siti) -> EMP-001 (Budi, Engineering Lead) -> EMP-002 (Nadia) & EMP-003 (Dimas)
+      await sql`UPDATE users SET manager_id = ${hrdId} WHERE id = ${emp1Id}`;
+      await sql`
+        UPDATE users SET manager_id = ${emp1Id}
+        WHERE employee_code IN ('EMP-002', 'EMP-003') AND manager_id IS NULL
+      `;
+    } else if (hrdId) {
+      await sql`UPDATE users SET manager_id = ${hrdId} WHERE id <> ${hrdId} AND manager_id IS NULL`;
+    }
+  }
 
   console.log("Inisialisasi & migrasi payroll Neon Postgres selesai!");
 }

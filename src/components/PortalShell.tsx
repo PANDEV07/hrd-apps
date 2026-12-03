@@ -8,6 +8,7 @@ import {
   Calendar,
   Camera,
   CheckCircle2,
+  GitFork,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -19,6 +20,7 @@ import type {
   AnnouncementRecord,
   AttendanceRecord,
   CompanySettings,
+  PayrollRecord,
   RequestType,
   UserProfile,
 } from "@/lib/types";
@@ -27,6 +29,7 @@ import { DashboardHome, type PortalTab } from "./DashboardHome";
 import { AttendanceSection } from "./AttendanceSection";
 import { RequestFormSection } from "./RequestFormSection";
 import { PayslipSection } from "./PayslipSection";
+import { OrgTeamSection } from "./OrgTeamSection";
 import { HrdAdminSection } from "./HrdAdminSection";
 
 interface SessionData {
@@ -35,12 +38,18 @@ interface SessionData {
   settings: CompanySettings | null;
   todayAttendance: AttendanceRecord | null;
   announcements?: AnnouncementRecord[];
+  latestPayslip?: PayrollRecord | null;
   summary: {
     myPendingRequests: number;
     monthAttendance: {
       total_days: number;
       on_time_days: number;
       late_days: number;
+    };
+    team?: {
+      directReportsCount: number;
+      pendingRequests: number;
+      pendingAttendances: number;
     };
     hrd: {
       pendingRequests: number;
@@ -56,6 +65,9 @@ export function PortalShell() {
   const [activeTab, setActiveTab] = useState<PortalTab>("dashboard");
   const [selectedLeaveType, setSelectedLeaveType] =
     useState<RequestType>("cuti");
+  const [orgSubTab, setOrgSubTab] = useState<"org" | "requests" | "attendance">(
+    "org"
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Change password modal state
@@ -84,6 +96,7 @@ export function PortalShell() {
           settings: null,
           todayAttendance: null,
           announcements: [],
+          latestPayslip: null,
           summary: {
             myPendingRequests: 0,
             monthAttendance: { total_days: 0, on_time_days: 0, late_days: 0 },
@@ -100,9 +113,18 @@ export function PortalShell() {
     loadSession();
   }, [loadSession]);
 
-  function handleNavigate(tab: PortalTab, leaveType?: RequestType) {
+  function handleNavigate(
+    tab: PortalTab,
+    leaveType?: RequestType,
+    targetOrgTab?: "org" | "requests" | "attendance"
+  ) {
     if (leaveType) {
       setSelectedLeaveType(leaveType);
+    }
+    if (targetOrgTab) {
+      setOrgSubTab(targetOrgTab);
+    } else if (tab === "org") {
+      setOrgSubTab("org");
     }
     setActiveTab(tab);
     if (typeof window !== "undefined") {
@@ -213,6 +235,19 @@ export function PortalShell() {
       label: "Payslips",
       shortLabel: "Payslips",
       icon: Banknote,
+    },
+    {
+      id: "org",
+      label:
+        (session.summary?.team?.directReportsCount || 0) > 0
+          ? "Team & Org"
+          : "Organization",
+      shortLabel:
+        (session.summary?.team?.directReportsCount || 0) > 0 ? "Team" : "Org",
+      icon: GitFork,
+      badge:
+        (session.summary?.team?.pendingRequests || 0) +
+        (session.summary?.team?.pendingAttendances || 0),
     },
     {
       id: "hrd",
@@ -460,6 +495,7 @@ export function PortalShell() {
               settings={session.settings}
               todayAttendance={session.todayAttendance}
               announcements={session.announcements || []}
+              latestPayslip={session.latestPayslip ?? null}
               summary={session.summary}
               onNavigate={handleNavigate}
             />
@@ -483,6 +519,17 @@ export function PortalShell() {
 
           {activeTab === "payslip" && (
             <PayslipSection user={user} settings={session.settings} />
+          )}
+
+          {activeTab === "org" && (
+            <OrgTeamSection
+              user={user}
+              directReportsCount={
+                session.summary?.team?.directReportsCount || 0
+              }
+              initialSubTab={orgSubTab}
+              onUpdated={loadSession}
+            />
           )}
 
           {activeTab === "hrd" && user.role === "hrd" && (

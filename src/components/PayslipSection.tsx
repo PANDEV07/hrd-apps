@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Banknote, FileText, Printer, Wallet } from "lucide-react";
+import { Banknote, Download, Eye, FileText, Wallet } from "lucide-react";
 import type {
   CompanySettings,
   PayrollRecord,
   UserProfile,
 } from "@/lib/types";
 import { formatMonthLabelID, formatRupiah } from "@/lib/types";
+import { downloadPayslipPdf } from "@/lib/payslipPdf";
 import { PayrollStatusBadge } from "./StatusBadge";
 import { PayslipModal } from "./PayslipModal";
 
@@ -127,7 +128,7 @@ export function PayslipSection({ user, settings }: PayslipSectionProps) {
                   <PayrollStatusBadge status={slip.status} />
                 </div>
 
-                <div className="flex items-end justify-between gap-3 pt-3 border-t border-slate-200/70">
+                <div className="flex flex-wrap items-end justify-between gap-3 pt-3 border-t border-slate-200/70">
                   <div>
                     <p className="text-[11px] font-semibold text-slate-400 uppercase">
                       Take Home Pay
@@ -137,14 +138,24 @@ export function PayslipSection({ user, settings }: PayslipSectionProps) {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSlip(slip)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    View &amp; Print PDF
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSlip(slip)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      View
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadPayslipPdf(slip, settings)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download PDF
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

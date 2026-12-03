@@ -34,10 +34,12 @@ export async function PATCH(
 
     const rows = await sql`
       SELECT
-        *,
-        TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date_str
-      FROM hr_requests
-      WHERE id = ${requestId}
+        r.*,
+        TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date_str,
+        u.manager_id AS requester_manager_id
+      FROM hr_requests r
+      JOIN users u ON u.id = r.user_id
+      WHERE r.id = ${requestId}
       LIMIT 1
     `;
     if (rows.length === 0) {
@@ -50,6 +52,7 @@ export async function PATCH(
     const existing = rows[0] as {
       id: number;
       user_id: number;
+      requester_manager_id: number | null;
       request_type: string;
       sub_category: string | null;
       start_date_str: string;
@@ -88,9 +91,14 @@ export async function PATCH(
     }
 
     if (action === "approve" || action === "reject") {
-      if (user.role !== "hrd") {
+      const isDirectManager = existing.requester_manager_id === user.id;
+      const isHrd = user.role === "hrd";
+      if (!isDirectManager && !isHrd) {
         return NextResponse.json(
-          { error: "Only HR Admins can approve or reject requests." },
+          {
+            error:
+              "Only the requester's direct manager or HR Admin can approve or reject this request.",
+          },
           { status: 403 }
         );
       }

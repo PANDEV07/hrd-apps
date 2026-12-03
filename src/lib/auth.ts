@@ -112,23 +112,26 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
     const sql = getSql();
     const rows = await sql`
       SELECT
-        id,
-        employee_code,
-        name,
-        email,
-        role,
-        department,
-        position,
-        annual_leave_quota,
-        annual_leave_used,
-        base_salary,
-        allowance,
-        overtime_rate_per_hour,
-        late_penalty_per_day,
-        is_active,
-        created_at
-      FROM users
-      WHERE id = ${payload.uid} AND is_active = TRUE
+        u.id,
+        u.employee_code,
+        u.name,
+        u.email,
+        u.role,
+        u.department,
+        u.position,
+        u.manager_id,
+        m.name AS manager_name,
+        u.annual_leave_quota,
+        u.annual_leave_used,
+        u.base_salary,
+        u.allowance,
+        u.overtime_rate_per_hour,
+        u.late_penalty_per_day,
+        u.is_active,
+        u.created_at
+      FROM users u
+      LEFT JOIN users m ON m.id = u.manager_id
+      WHERE u.id = ${payload.uid} AND u.is_active = TRUE
       LIMIT 1
     `;
     if (rows.length === 0) return null;

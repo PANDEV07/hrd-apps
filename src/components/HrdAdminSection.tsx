@@ -40,6 +40,7 @@ import {
 } from "@/lib/time";
 import {
   AnnouncementCategoryBadge,
+  AttendanceApprovalBadge,
   AttendanceStatusBadge,
   RequestStatusBadge,
   RequestTypeBadge,
@@ -88,6 +89,7 @@ export function HrdAdminSection({
     role: "employee",
     department: "",
     position: "",
+    manager_id: "",
     annual_leave_quota: 12,
     base_salary: 5000000,
     allowance: 500000,
@@ -102,6 +104,7 @@ export function HrdAdminSection({
     role: "employee",
     department: "",
     position: "",
+    manager_id: "",
     annual_leave_quota: 12,
     annual_leave_used: 0,
     base_salary: 5000000,
@@ -286,6 +289,7 @@ export function HrdAdminSection({
       role: "employee",
       department: "",
       position: "",
+      manager_id: "",
       annual_leave_quota: 12,
       base_salary: 5000000,
       allowance: 500000,
@@ -305,6 +309,7 @@ export function HrdAdminSection({
       role: emp.role,
       department: emp.department,
       position: emp.position,
+      manager_id: emp.manager_id ? String(emp.manager_id) : "",
       annual_leave_quota: emp.annual_leave_quota,
       annual_leave_used: emp.annual_leave_used,
       base_salary: emp.base_salary ?? 5000000,
@@ -312,6 +317,30 @@ export function HrdAdminSection({
       overtime_rate_per_hour: emp.overtime_rate_per_hour ?? 35000,
       late_penalty_per_day: emp.late_penalty_per_day ?? 25000,
     });
+  }
+
+  async function handleReviewAttendanceHrd(
+    attId: number,
+    action: "approve" | "reject"
+  ) {
+    setFeedback(null);
+    const res = await fetch(`/api/attendance/${attId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setFeedback({
+        type: "error",
+        text: data.error || "Failed to review attendance.",
+      });
+      return;
+    }
+    setFeedback({ type: "success", text: data.message });
+    setPreviewAtt(null);
+    await loadAttendance(month);
+    onUpdated();
   }
 
   async function handleUpdateEmployee(e: React.FormEvent) {
@@ -793,8 +822,8 @@ export function HrdAdminSection({
                   <th className="py-3 px-4">Employee</th>
                   <th className="py-3 px-4">Mode</th>
                   <th className="py-3 px-4">Clock In</th>
-                  <th className="py-3 px-4">GPS Dist.</th>
                   <th className="py-3 px-4">Clock Out</th>
+                  <th className="py-3 px-4">Approval</th>
                   <th className="py-3 px-4 text-right">Photo &amp; GPS</th>
                 </tr>
               </thead>
@@ -850,11 +879,6 @@ export function HrdAdminSection({
                           />
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-600">
-                        {rec.clock_in_distance_m !== null
-                          ? `${rec.clock_in_distance_m.toLocaleString("en-US")} m`
-                          : "-"}
-                      </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <p className="font-mono text-xs font-semibold text-slate-800">
                           {formatTimeWIB(rec.clock_out_at)}
@@ -865,6 +889,14 @@ export function HrdAdminSection({
                             type="out"
                           />
                         </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <AttendanceApprovalBadge status={rec.approval_status} />
+                        {rec.approver_name && (
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            by {rec.approver_name}
+                          </p>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <button
@@ -991,6 +1023,22 @@ export function HrdAdminSection({
                     <option value="employee">Role: Employee</option>
                     <option value="hrd">Role: HR Admin</option>
                   </select>
+                  <select
+                    value={empForm.manager_id}
+                    onChange={(e) =>
+                      setEmpForm({ ...empForm, manager_id: e.target.value })
+                    }
+                    className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                  >
+                    <option value="">Direct Manager: None (Top Level)</option>
+                    {employees
+                      .filter((m) => m.is_active)
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          Manager: {m.name} ({m.position})
+                        </option>
+                      ))}
+                  </select>
                   <input
                     type="number"
                     min={0}
@@ -1098,6 +1146,9 @@ export function HrdAdminSection({
                           <p className="font-semibold">{emp.position}</p>
                           <p className="text-[11px] text-slate-500">
                             {emp.department}
+                            {emp.manager_name
+                              ? ` • Mgr: ${emp.manager_name}`
+                              : ""}
                           </p>
                         </td>
                         <td className="py-3 px-3">
@@ -1751,6 +1802,30 @@ export function HrdAdminSection({
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
                   />
                 </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Direct Manager (Supervisor)
+                  </label>
+                  <select
+                    value={editEmpForm.manager_id}
+                    onChange={(e) =>
+                      setEditEmpForm({
+                        ...editEmpForm,
+                        manager_id: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                  >
+                    <option value="">Top Level (No Direct Manager)</option>
+                    {employees
+                      .filter((m) => m.id !== editingEmp.id && m.is_active)
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.position} — {m.department})
+                        </option>
+                      ))}
+                  </select>
+                </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Access Role
@@ -2037,6 +2112,36 @@ export function HrdAdminSection({
                       Open in Google Maps
                     </a>
                   )}
+              </div>
+              <div className="sm:col-span-2 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-semibold text-slate-500">
+                    Approval Status:
+                  </span>
+                  <AttendanceApprovalBadge status={previewAtt.approval_status} />
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleReviewAttendanceHrd(previewAtt.id, "reject")
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleReviewAttendanceHrd(previewAtt.id, "approve")
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    Approve
+                  </button>
+                </div>
               </div>
             </div>
           </div>

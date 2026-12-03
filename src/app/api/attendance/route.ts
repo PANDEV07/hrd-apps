@@ -26,6 +26,7 @@ export async function GET(request: Request) {
     const dateFilter = searchParams.get("date");
 
     const isAll = scope === "all" && user.role === "hrd";
+    const isTeam = scope === "team";
 
     let records;
     if (isAll) {
@@ -37,9 +38,12 @@ export async function GET(request: Request) {
             u.name AS employee_name,
             u.employee_code,
             u.department,
-            u.position
+            u.position,
+            u.manager_id,
+            ap.name AS approver_name
           FROM attendances a
           JOIN users u ON u.id = a.user_id
+          LEFT JOIN users ap ON ap.id = a.approved_by
           WHERE a.work_date = ${dateFilter}::date
           ORDER BY a.clock_in_at DESC NULLS LAST, u.name ASC
         `;
@@ -51,14 +55,39 @@ export async function GET(request: Request) {
             u.name AS employee_name,
             u.employee_code,
             u.department,
-            u.position
+            u.position,
+            u.manager_id,
+            ap.name AS approver_name
           FROM attendances a
           JOIN users u ON u.id = a.user_id
+          LEFT JOIN users ap ON ap.id = a.approved_by
           WHERE TO_CHAR(a.work_date, 'YYYY-MM') = ${month}
           ORDER BY a.work_date DESC, a.clock_in_at DESC NULLS LAST
           LIMIT 250
         `;
       }
+    } else if (isTeam) {
+      records = await sql`
+        SELECT
+          a.*,
+          TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date,
+          u.name AS employee_name,
+          u.employee_code,
+          u.department,
+          u.position,
+          u.manager_id,
+          ap.name AS approver_name
+        FROM attendances a
+        JOIN users u ON u.id = a.user_id
+        LEFT JOIN users ap ON ap.id = a.approved_by
+        WHERE u.manager_id = ${user.id}
+          AND TO_CHAR(a.work_date, 'YYYY-MM') = ${month}
+        ORDER BY
+          CASE WHEN a.approval_status = 'pending' THEN 0 ELSE 1 END,
+          a.work_date DESC,
+          a.clock_in_at DESC NULLS LAST
+        LIMIT 200
+      `;
     } else {
       records = await sql`
         SELECT
@@ -67,9 +96,12 @@ export async function GET(request: Request) {
           u.name AS employee_name,
           u.employee_code,
           u.department,
-          u.position
+          u.position,
+          u.manager_id,
+          ap.name AS approver_name
         FROM attendances a
         JOIN users u ON u.id = a.user_id
+        LEFT JOIN users ap ON ap.id = a.approved_by
         WHERE a.user_id = ${user.id}
           AND TO_CHAR(a.work_date, 'YYYY-MM') = ${month}
         ORDER BY a.work_date DESC

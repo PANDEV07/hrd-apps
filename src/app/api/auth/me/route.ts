@@ -29,6 +29,10 @@ export async function GET() {
       myPendingRows,
       monthStatsRows,
       announcementsRows,
+      latestPayslipRows,
+      directReportsRows,
+      teamPendingReqRows,
+      teamPendingAttRows,
     ] = await Promise.all([
       sql`SELECT * FROM company_settings WHERE id = 1 LIMIT 1`,
       sql`
@@ -56,6 +60,36 @@ export async function GET() {
         ORDER BY a.is_pinned DESC, a.created_at DESC
         LIMIT 6
       `,
+      sql`
+        SELECT
+          p.*,
+          u.name AS employee_name,
+          u.employee_code,
+          u.department,
+          u.position
+        FROM payrolls p
+        JOIN users u ON u.id = p.user_id
+        WHERE p.user_id = ${user.id}
+          AND p.status IN ('published', 'paid')
+        ORDER BY p.period_month DESC
+        LIMIT 1
+      `,
+      sql`
+        SELECT COUNT(*)::int AS total FROM users
+        WHERE manager_id = ${user.id} AND is_active = TRUE
+      `,
+      sql`
+        SELECT COUNT(*)::int AS total
+        FROM hr_requests r
+        JOIN users u ON u.id = r.user_id
+        WHERE u.manager_id = ${user.id} AND r.status = 'pending'
+      `,
+      sql`
+        SELECT COUNT(*)::int AS total
+        FROM attendances a
+        JOIN users u ON u.id = a.user_id
+        WHERE u.manager_id = ${user.id} AND a.approval_status = 'pending'
+      `,
     ]);
 
     let hrdSummary = null;
@@ -78,12 +112,21 @@ export async function GET() {
       settings: settingsRows[0] ?? null,
       todayAttendance: todayAttendanceRows[0] ?? null,
       announcements: announcementsRows,
+      latestPayslip: latestPayslipRows[0] ?? null,
       summary: {
         myPendingRequests: (myPendingRows[0] as { total: number })?.total ?? 0,
         monthAttendance: monthStatsRows[0] ?? {
           total_days: 0,
           on_time_days: 0,
           late_days: 0,
+        },
+        team: {
+          directReportsCount:
+            (directReportsRows[0] as { total: number })?.total ?? 0,
+          pendingRequests:
+            (teamPendingReqRows[0] as { total: number })?.total ?? 0,
+          pendingAttendances:
+            (teamPendingAttRows[0] as { total: number })?.total ?? 0,
         },
         hrd: hrdSummary,
       },

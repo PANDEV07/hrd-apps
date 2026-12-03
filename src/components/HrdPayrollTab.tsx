@@ -5,14 +5,16 @@ import {
   Banknote,
   Calculator,
   CheckCircle2,
+  Download,
+  Eye,
   Pencil,
-  Printer,
   Send,
   X,
 } from "lucide-react";
 import type { CompanySettings, PayrollRecord, PayrollStatus } from "@/lib/types";
 import { formatMonthLabelID, formatRupiah } from "@/lib/types";
 import { getJakartaDateString } from "@/lib/time";
+import { downloadPayslipPdf } from "@/lib/payslipPdf";
 import { PayrollStatusBadge } from "./StatusBadge";
 import { PayslipModal } from "./PayslipModal";
 
@@ -345,11 +347,19 @@ export function HrdPayrollTab({ settings, onFeedback }: HrdPayrollTabProps) {
                           )}
                           <button
                             type="button"
-                            title="View & Print Payslip PDF"
+                            title="View Payslip"
                             onClick={() => setPreviewSlip(p)}
                             className="p-1.5 rounded-lg text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
                           >
-                            <Printer className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Download PDF Payslip"
+                            onClick={() => downloadPayslipPdf(p, settings)}
+                            className="p-1.5 rounded-lg text-indigo-700 bg-indigo-50 hover:bg-indigo-100 cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </td>

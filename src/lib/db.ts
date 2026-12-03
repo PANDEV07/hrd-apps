@@ -85,11 +85,12 @@ export async function ensureDatabaseInitialized(): Promise<void> {
       )
     `;
 
-    // Safe idempotent salary columns for existing users table
+    // Safe idempotent salary & org hierarchy columns for existing users table
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS base_salary INTEGER NOT NULL DEFAULT 5000000`;
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS allowance INTEGER NOT NULL DEFAULT 500000`;
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS overtime_rate_per_hour INTEGER NOT NULL DEFAULT 35000`;
     await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS late_penalty_per_day INTEGER NOT NULL DEFAULT 25000`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS manager_id INTEGER REFERENCES users(id) ON DELETE SET NULL`;
 
     await sql`
       CREATE TABLE IF NOT EXISTS attendances (
@@ -113,10 +114,22 @@ export async function ensureDatabaseInitialized(): Promise<void> {
         clock_out_status VARCHAR(20),
         clock_out_note TEXT,
         work_mode VARCHAR(20) NOT NULL DEFAULT 'WFO',
+        approval_status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (
+          approval_status IN ('pending', 'approved', 'rejected')
+        ),
+        approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        approved_at TIMESTAMPTZ,
+        approval_note TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         UNIQUE (user_id, work_date)
       )
     `;
+
+    // Safe idempotent attendance approval columns
+    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) NOT NULL DEFAULT 'pending'`;
+    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL`;
+    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ`;
+    await sql`ALTER TABLE attendances ADD COLUMN IF NOT EXISTS approval_note TEXT`;
 
     await sql`
       CREATE TABLE IF NOT EXISTS hr_requests (
