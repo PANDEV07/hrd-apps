@@ -15,18 +15,13 @@ import {
 import type {
   AttendanceRecord,
   CompanySettings,
+  RequestType,
   UserProfile,
 } from "@/lib/types";
 import { formatFullDateID, formatTimeWIB } from "@/lib/time";
 import { AttendanceStatusBadge } from "./StatusBadge";
 
-export type PortalTab =
-  | "dashboard"
-  | "attendance"
-  | "cuti"
-  | "sakit"
-  | "izin"
-  | "hrd";
+export type PortalTab = "dashboard" | "attendance" | "leave" | "hrd";
 
 interface DashboardHomeProps {
   user: UserProfile;
@@ -45,7 +40,7 @@ interface DashboardHomeProps {
       totalEmployees: number;
     } | null;
   };
-  onNavigate: (tab: PortalTab) => void;
+  onNavigate: (tab: PortalTab, leaveType?: RequestType) => void;
 }
 
 export function DashboardHome({
@@ -284,7 +279,7 @@ export function DashboardHome({
 
           <button
             type="button"
-            onClick={() => onNavigate("cuti")}
+            onClick={() => onNavigate("leave", "cuti")}
             className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
           >
             <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3.5 group-hover:scale-105 transition">
@@ -298,7 +293,7 @@ export function DashboardHome({
 
           <button
             type="button"
-            onClick={() => onNavigate("sakit")}
+            onClick={() => onNavigate("leave", "sakit")}
             className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
           >
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-3.5 group-hover:scale-105 transition">
@@ -314,7 +309,7 @@ export function DashboardHome({
 
           <button
             type="button"
-            onClick={() => onNavigate("izin")}
+            onClick={() => onNavigate("leave", "izin_pulang_cepat")}
             className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
           >
             <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3.5 group-hover:scale-105 transition">

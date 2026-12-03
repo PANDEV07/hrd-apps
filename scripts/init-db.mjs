@@ -105,8 +105,25 @@ async function main() {
     )
   `;
 
+  const officeName = process.env.OFFICE_NAME || "Kantor Pusat Jakarta";
+  const officeLat = Number(process.env.OFFICE_LAT || -6.175392);
+  const officeLng = Number(process.env.OFFICE_LNG || 106.827153);
+  const officeRadius = Number(process.env.OFFICE_RADIUS_METERS || 250);
+
   await sql`
-    INSERT INTO company_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING
+    INSERT INTO company_settings (
+      id, company_name, office_name, office_lat, office_lng, office_radius_m
+    )
+    VALUES (
+      1, ${officeName}, ${officeName}, ${officeLat}, ${officeLng}, ${officeRadius}
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      company_name = EXCLUDED.company_name,
+      office_name = EXCLUDED.office_name,
+      office_lat = EXCLUDED.office_lat,
+      office_lng = EXCLUDED.office_lng,
+      office_radius_m = EXCLUDED.office_radius_m,
+      updated_at = NOW()
   `;
 
   const [{ total }] = await sql`SELECT COUNT(*)::int AS total FROM users`;

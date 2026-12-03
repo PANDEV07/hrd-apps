@@ -5,17 +5,16 @@ import {
   Building2,
   Calendar,
   Camera,
-  Clock,
   LayoutDashboard,
   LogOut,
   Menu,
   ShieldCheck,
-  Stethoscope,
   X,
 } from "lucide-react";
 import type {
   AttendanceRecord,
   CompanySettings,
+  RequestType,
   UserProfile,
 } from "@/lib/types";
 import { LoginView } from "./LoginView";
@@ -48,6 +47,8 @@ export function PortalShell() {
   const [session, setSession] = useState<SessionData | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<PortalTab>("dashboard");
+  const [selectedLeaveType, setSelectedLeaveType] =
+    useState<RequestType>("cuti");
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const loadSession = useCallback(async () => {
@@ -77,6 +78,13 @@ export function PortalShell() {
   useEffect(() => {
     loadSession();
   }, [loadSession]);
+
+  function handleNavigate(tab: PortalTab, leaveType?: RequestType) {
+    if (leaveType) {
+      setSelectedLeaveType(leaveType);
+    }
+    setActiveTab(tab);
+  }
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -117,9 +125,7 @@ export function PortalShell() {
   }> = [
     { id: "dashboard", label: "Beranda", icon: LayoutDashboard },
     { id: "attendance", label: "Absensi Online", icon: Camera },
-    { id: "cuti", label: "Pengajuan Cuti", icon: Calendar },
-    { id: "sakit", label: "Pengajuan Sakit", icon: Stethoscope },
-    { id: "izin", label: "Izin Pulang / Terlambat", icon: Clock },
+    { id: "leave", label: "Permintaan Leave & Izin", icon: Calendar },
     {
       id: "hrd",
       label: "Panel Admin HRD",
@@ -168,7 +174,7 @@ export function PortalShell() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleNavigate(item.id)}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                   active
                     ? "bg-indigo-50 text-indigo-700"
@@ -252,7 +258,7 @@ export function PortalShell() {
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      setActiveTab(item.id);
+                      handleNavigate(item.id);
                       setMobileOpen(false);
                     }}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold ${
@@ -316,7 +322,7 @@ export function PortalShell() {
               settings={session.settings}
               todayAttendance={session.todayAttendance}
               summary={session.summary}
-              onNavigate={setActiveTab}
+              onNavigate={handleNavigate}
             />
           )}
 
@@ -328,25 +334,9 @@ export function PortalShell() {
             />
           )}
 
-          {activeTab === "cuti" && (
+          {activeTab === "leave" && (
             <RequestFormSection
-              mode="cuti"
-              user={user}
-              onUpdated={loadSession}
-            />
-          )}
-
-          {activeTab === "sakit" && (
-            <RequestFormSection
-              mode="sakit"
-              user={user}
-              onUpdated={loadSession}
-            />
-          )}
-
-          {activeTab === "izin" && (
-            <RequestFormSection
-              mode="izin"
+              initialType={selectedLeaveType}
               user={user}
               onUpdated={loadSession}
             />

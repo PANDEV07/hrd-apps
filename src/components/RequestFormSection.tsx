@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Calendar,
   CheckCircle2,
+  ClipboardList,
   Clock,
   FileText,
   Paperclip,
@@ -15,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { HrRequestRecord, RequestType, UserProfile } from "@/lib/types";
+import { REQUEST_TYPE_LABELS } from "@/lib/types";
 import {
   calculateInclusiveDays,
   formatDateID,
@@ -23,53 +25,78 @@ import {
 import { RequestStatusBadge, RequestTypeBadge } from "./StatusBadge";
 
 interface RequestFormSectionProps {
-  mode: "cuti" | "sakit" | "izin";
+  initialType?: RequestType;
   user: UserProfile;
   onUpdated: () => void;
 }
 
-const CUTI_CATEGORIES = [
-  "Cuti Tahunan",
-  "Cuti Keperluan Penting",
-  "Cuti Menikah",
-  "Cuti Melahirkan",
-  "Cuti Duka",
+const LEAVE_TYPE_OPTIONS: Array<{
+  value: RequestType;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: "cuti",
+    label: "Pengajuan Cuti",
+    description: "Cuti tahunan, menikah, melahirkan, atau keperluan penting",
+  },
+  {
+    value: "sakit",
+    label: "Pengajuan Sakit",
+    description: "Izin tidak masuk karena sakit (dengan lampiran surat dokter)",
+  },
+  {
+    value: "izin_pulang_cepat",
+    label: "Izin Pulang Cepat",
+    description: "Meninggalkan kantor sebelum jam pulang standar",
+  },
+  {
+    value: "izin_datang_terlambat",
+    label: "Izin Datang Terlambat",
+    description: "Tiba di kantor melewati jam masuk standar",
+  },
 ];
 
-const SAKIT_CATEGORIES = [
-  "Rawat Jalan",
-  "Rawat Inap",
-  "Istirahat Anjuran Dokter",
-];
-
-const IZIN_CATEGORIES = [
-  "Keperluan Medis",
-  "Urusan Keluarga",
-  "Kendala Transportasi",
-  "Keperluan Pribadi Mendesak",
-  "Tugas / Dinas Luar",
-];
+const CATEGORIES_BY_TYPE: Record<RequestType, string[]> = {
+  cuti: [
+    "Cuti Tahunan",
+    "Cuti Keperluan Penting",
+    "Cuti Menikah",
+    "Cuti Melahirkan",
+    "Cuti Duka",
+  ],
+  sakit: ["Rawat Jalan", "Rawat Inap", "Istirahat Anjuran Dokter"],
+  izin_pulang_cepat: [
+    "Keperluan Medis",
+    "Urusan Keluarga",
+    "Keperluan Pribadi Mendesak",
+    "Tugas / Dinas Luar",
+  ],
+  izin_datang_terlambat: [
+    "Kendala Transportasi",
+    "Keperluan Medis",
+    "Urusan Keluarga",
+    "Keperluan Pribadi Mendesak",
+    "Tugas / Dinas Luar",
+  ],
+};
 
 export function RequestFormSection({
-  mode,
+  initialType = "cuti",
   user,
   onUpdated,
 }: RequestFormSectionProps) {
   const today = getJakartaDateString();
 
-  const [izinSubType, setIzinSubType] = useState<
-    "izin_pulang_cepat" | "izin_datang_terlambat"
-  >("izin_pulang_cepat");
+  const [requestType, setRequestType] = useState<RequestType>(initialType);
   const [subCategory, setSubCategory] = useState(
-    mode === "cuti"
-      ? CUTI_CATEGORIES[0]
-      : mode === "sakit"
-        ? SAKIT_CATEGORIES[0]
-        : IZIN_CATEGORIES[0]
+    CATEGORIES_BY_TYPE[initialType][0]
   );
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
-  const [requestedTime, setRequestedTime] = useState("15:00");
+  const [requestedTime, setRequestedTime] = useState(
+    initialType === "izin_datang_terlambat" ? "09:30" : "15:00"
+  );
   const [reason, setReason] = useState("");
   const [attachmentName, setAttachmentName] = useState<string | null>(null);
   const [attachmentData, setAttachmentData] = useState<string | null>(null);
@@ -79,25 +106,30 @@ export function RequestFormSection({
     type: "success" | "error";
     text: string;
   } | null>(null);
+
   const [requests, setRequests] = useState<HrRequestRecord[]>([]);
+  const [historyFilter, setHistoryFilter] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [previewAttachment, setPreviewAttachment] = useState<{
     name: string;
     data: string;
   } | null>(null);
 
-  // Reset form defaults when mode switches
+  // Sync when navigated from a Dashboard shortcut card
   useEffect(() => {
-    setSubCategory(
-      mode === "cuti"
-        ? CUTI_CATEGORIES[0]
-        : mode === "sakit"
-          ? SAKIT_CATEGORIES[0]
-          : IZIN_CATEGORIES[0]
-    );
-    setRequestedTime(izinSubType === "izin_pulang_cepat" ? "15:00" : "09:30");
+    setRequestType(initialType);
+    setSubCategory(CATEGORIES_BY_TYPE[initialType][0]);
+    if (initialType === "izin_pulang_cepat") setRequestedTime("15:00");
+    if (initialType === "izin_datang_terlambat") setRequestedTime("09:30");
+  }, [initialType]);
+
+  function handleRequestTypeChange(nextType: RequestType) {
+    setRequestType(nextType);
+    setSubCategory(CATEGORIES_BY_TYPE[nextType][0]);
+    if (nextType === "izin_pulang_cepat") setRequestedTime("15:00");
+    if (nextType === "izin_datang_terlambat") setRequestedTime("09:30");
     setFeedback(null);
-  }, [mode, izinSubType]);
+  }
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
@@ -105,21 +137,12 @@ export function RequestFormSection({
       const res = await fetch("/api/requests?scope=mine");
       if (res.ok) {
         const data = await res.json();
-        const all: HrRequestRecord[] = data.requests || [];
-        const filtered = all.filter((r) => {
-          if (mode === "cuti") return r.request_type === "cuti";
-          if (mode === "sakit") return r.request_type === "sakit";
-          return (
-            r.request_type === "izin_pulang_cepat" ||
-            r.request_type === "izin_datang_terlambat"
-          );
-        });
-        setRequests(filtered);
+        setRequests(data.requests || []);
       }
     } finally {
       setLoading(false);
     }
-  }, [mode]);
+  }, []);
 
   useEffect(() => {
     loadRequests();
@@ -144,12 +167,14 @@ export function RequestFormSection({
     reader.readAsDataURL(file);
   }
 
+  const isTimePermission =
+    requestType === "izin_pulang_cepat" ||
+    requestType === "izin_datang_terlambat";
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setFeedback(null);
-
-    const requestType: RequestType = mode === "izin" ? izinSubType : mode;
 
     try {
       const res = await fetch("/api/requests", {
@@ -159,8 +184,8 @@ export function RequestFormSection({
           request_type: requestType,
           sub_category: subCategory,
           start_date: startDate,
-          end_date: mode === "izin" ? startDate : endDate,
-          requested_time: mode === "izin" ? requestedTime : null,
+          end_date: isTimePermission ? startDate : endDate,
+          requested_time: isTimePermission ? requestedTime : null,
           reason,
           attachment_name: attachmentName,
           attachment_data: attachmentData,
@@ -211,62 +236,52 @@ export function RequestFormSection({
     }
   }
 
-  const calculatedDays =
-    mode === "izin" ? 1 : calculateInclusiveDays(startDate, endDate);
+  const calculatedDays = isTimePermission
+    ? 1
+    : calculateInclusiveDays(startDate, endDate);
   const remainingAnnualLeave = Math.max(
     0,
     user.annual_leave_quota - user.annual_leave_used
   );
 
-  const headerConfig = {
-    cuti: {
-      title: "Form Pengajuan Cuti",
-      subtitle:
-        "Ajukan cuti tahunan atau cuti khusus. Kuota cuti tahunan akan otomatis berkurang setelah disetujui HRD.",
-      icon: Calendar,
-      accentBg: "bg-indigo-50 text-indigo-600",
-    },
-    sakit: {
-      title: "Form Pengajuan Sakit",
-      subtitle:
-        "Laporkan ketidakhadiran karena sakit dan unggah surat keterangan dokter (jika ada).",
-      icon: Stethoscope,
-      accentBg: "bg-rose-50 text-rose-600",
-    },
-    izin: {
-      title: "Form Izin Pulang Cepat & Datang Terlambat",
-      subtitle:
-        "Ajukan izin perubahan jam kehadiran harian agar tidak dihitung sebagai pelanggaran disiplin.",
-      icon: Clock,
-      accentBg: "bg-amber-50 text-amber-600",
-    },
-  }[mode];
+  const selectedMeta =
+    LEAVE_TYPE_OPTIONS.find((opt) => opt.value === requestType) ??
+    LEAVE_TYPE_OPTIONS[0];
+  const categories = CATEGORIES_BY_TYPE[requestType];
 
-  const HeaderIcon = headerConfig.icon;
-  const categories =
-    mode === "cuti"
-      ? CUTI_CATEGORIES
-      : mode === "sakit"
-        ? SAKIT_CATEGORIES
-        : IZIN_CATEGORIES;
+  const headerIconConfig: Record<
+    RequestType,
+    { icon: React.ComponentType<{ className?: string }>; bg: string }
+  > = {
+    cuti: { icon: Calendar, bg: "bg-indigo-50 text-indigo-600" },
+    sakit: { icon: Stethoscope, bg: "bg-rose-50 text-rose-600" },
+    izin_pulang_cepat: { icon: Clock, bg: "bg-orange-50 text-orange-600" },
+    izin_datang_terlambat: { icon: Clock, bg: "bg-sky-50 text-sky-600" },
+  };
+  const HeaderIcon = headerIconConfig[requestType].icon;
+
+  const filteredRequests =
+    historyFilter === "all"
+      ? requests
+      : requests.filter((r) => r.request_type === historyFilter);
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Form Card */}
+        {/* Unified Leave / Permission Form Card */}
         <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
           <div className="flex items-start gap-3.5 mb-6">
             <div
-              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${headerConfig.accentBg}`}
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${headerIconConfig[requestType].bg}`}
             >
               <HeaderIcon className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                {headerConfig.title}
+                Form Permintaan Leave &amp; Izin
               </h2>
               <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                {headerConfig.subtitle}
+                {selectedMeta.description}
               </p>
             </div>
           </div>
@@ -289,80 +304,47 @@ export function RequestFormSection({
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Toggle for Izin Pulang Cepat vs Datang Terlambat */}
-            {mode === "izin" && (
+            {/* Leave Type Dropdown + Sub-category Dropdown */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Pilih Jenis Izin
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Tipe Permintaan (Leave Type)
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIzinSubType("izin_pulang_cepat");
-                      setRequestedTime("15:00");
-                    }}
-                    className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
-                      izinSubType === "izin_pulang_cepat"
-                        ? "border-orange-500 bg-orange-50/70 ring-1 ring-orange-500"
-                        : "border-slate-200 hover:border-slate-300 bg-white"
-                    }`}
-                  >
-                    <p className="text-sm font-bold text-slate-900">
-                      Izin Pulang Cepat
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Meninggalkan kantor sebelum jam pulang resmi
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIzinSubType("izin_datang_terlambat");
-                      setRequestedTime("09:30");
-                    }}
-                    className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
-                      izinSubType === "izin_datang_terlambat"
-                        ? "border-sky-500 bg-sky-50/70 ring-1 ring-sky-500"
-                        : "border-slate-200 hover:border-slate-300 bg-white"
-                    }`}
-                  >
-                    <p className="text-sm font-bold text-slate-900">
-                      Izin Datang Terlambat
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Tiba di kantor melewati jam masuk standar
-                    </p>
-                  </button>
-                </div>
+                <select
+                  value={requestType}
+                  onChange={(e) =>
+                    handleRequestTypeChange(e.target.value as RequestType)
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-indigo-50/40 font-semibold text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  {LEAVE_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
 
-            {/* Category */}
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                Kategori{" "}
-                {mode === "cuti"
-                  ? "Cuti"
-                  : mode === "sakit"
-                    ? "Perawatan"
-                    : "Keperluan Izin"}
-              </label>
-              <select
-                value={subCategory}
-                onChange={(e) => setSubCategory(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Kategori Detail
+                </label>
+                <select
+                  value={subCategory}
+                  onChange={(e) => setSubCategory(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* Dates or Date + Time */}
-            {mode === "izin" ? (
+            {isTimePermission ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
@@ -381,7 +363,7 @@ export function RequestFormSection({
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    {izinSubType === "izin_pulang_cepat"
+                    {requestType === "izin_pulang_cepat"
                       ? "Jam Rencana Pulang (WIB)"
                       : "Perkiraan Jam Kedatangan (WIB)"}
                   </label>
@@ -429,10 +411,10 @@ export function RequestFormSection({
               </div>
             )}
 
-            {mode !== "izin" && (
+            {!isTimePermission && (
               <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 flex items-center justify-between text-xs">
                 <span className="text-slate-600 font-medium">
-                  Total Durasi Pengajuan
+                  Total Durasi {REQUEST_TYPE_LABELS[requestType]}
                 </span>
                 <span className="font-bold text-indigo-700 text-sm">
                   {calculatedDays} Hari
@@ -443,7 +425,7 @@ export function RequestFormSection({
             {/* Reason */}
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                {mode === "sakit"
+                {requestType === "sakit"
                   ? "Keterangan Keluhan / Kondisi Kesehatan"
                   : "Alasan & Keterangan Lengkap"}
               </label>
@@ -454,11 +436,11 @@ export function RequestFormSection({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={
-                  mode === "cuti"
+                  requestType === "cuti"
                     ? "Jelaskan rencana cuti dan informasi delegasi/handover pekerjaan..."
-                    : mode === "sakit"
+                    : requestType === "sakit"
                       ? "Jelaskan keluhan kesehatan atau saran istirahat dari dokter..."
-                      : izinSubType === "izin_pulang_cepat"
+                      : requestType === "izin_pulang_cepat"
                         ? "Jelaskan keperluan pulang lebih awal dan status pekerjaan hari ini..."
                         : "Jelaskan alasan datang terlambat dan estimasi waktu tiba..."
                 }
@@ -469,7 +451,7 @@ export function RequestFormSection({
             {/* Attachment Upload */}
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                {mode === "sakit"
+                {requestType === "sakit"
                   ? "Lampiran Surat Keterangan Dokter (Opsional, maks. 2 MB)"
                   : "Dokumen Pendukung (Opsional, maks. 2 MB)"}
               </label>
@@ -517,60 +499,59 @@ export function RequestFormSection({
               className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-bold text-sm shadow-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <Send className="w-4 h-4" />
-              {submitting ? "Mengirim Pengajuan..." : "Kirim Pengajuan ke HRD"}
+              {submitting
+                ? "Mengirim Pengajuan..."
+                : `Kirim ${REQUEST_TYPE_LABELS[requestType]} ke HRD`}
             </button>
           </form>
         </div>
 
-        {/* Right Guidance & Quota Card */}
+        {/* Right Quota & Guidance Card */}
         <div className="xl:col-span-5 space-y-6">
-          {mode === "cuti" && (
-            <div className="bg-gradient-to-br from-indigo-600 to-blue-700 rounded-2xl p-6 text-white shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-100">
-                Saldo Cuti Tahunan Anda
-              </p>
-              <div className="mt-3 flex items-baseline gap-2">
-                <span className="text-4xl font-extrabold">
-                  {remainingAnnualLeave}
-                </span>
-                <span className="text-sm text-indigo-100">
-                  hari tersisa dari {user.annual_leave_quota} hari
-                </span>
-              </div>
-              <div className="mt-4 h-2.5 w-full rounded-full bg-white/20 overflow-hidden">
-                <div
-                  className="h-full bg-white rounded-full transition-all"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      Math.round(
-                        (user.annual_leave_used /
-                          Math.max(1, user.annual_leave_quota)) *
-                          100
-                      )
-                    )}%`,
-                  }}
-                />
-              </div>
-              <p className="text-xs text-indigo-100 mt-2.5">
-                Terpakai tahun ini: <strong>{user.annual_leave_used} hari</strong>
-              </p>
+          <div className="bg-gradient-to-br from-indigo-600 to-blue-700 rounded-2xl p-6 text-white shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-100">
+              Saldo Cuti Tahunan Anda
+            </p>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-4xl font-extrabold">
+                {remainingAnnualLeave}
+              </span>
+              <span className="text-sm text-indigo-100">
+                hari tersisa dari {user.annual_leave_quota} hari
+              </span>
             </div>
-          )}
+            <div className="mt-4 h-2.5 w-full rounded-full bg-white/20 overflow-hidden">
+              <div
+                className="h-full bg-white rounded-full transition-all"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.round(
+                      (user.annual_leave_used /
+                        Math.max(1, user.annual_leave_quota)) *
+                        100
+                    )
+                  )}%`,
+                }}
+              />
+            </div>
+            <p className="text-xs text-indigo-100 mt-2.5">
+              Terpakai tahun ini: <strong>{user.annual_leave_used} hari</strong>
+            </p>
+          </div>
 
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
-            <h3 className="text-sm font-bold text-slate-900 mb-3">
-              Panduan &amp; Kebijakan HRD
-            </h3>
-            {mode === "cuti" && (
+            <div className="flex items-center gap-2 mb-3">
+              <ClipboardList className="w-4 h-4 text-indigo-600" />
+              <h3 className="text-sm font-bold text-slate-900">
+                Ketentuan {REQUEST_TYPE_LABELS[requestType]}
+              </h3>
+            </div>
+            {requestType === "cuti" && (
               <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
                 <li>
                   • Pengajuan cuti tahunan disarankan diajukan minimal{" "}
                   <strong>3 hari kerja</strong> sebelumnya.
-                </li>
-                <li>
-                  • Pastikan pekerjaan penting telah di-handover ke rekan tim
-                  atau atasan langsung.
                 </li>
                 <li>
                   • Kuota cuti tahunan otomatis berkurang hanya saat HRD
@@ -582,37 +563,43 @@ export function RequestFormSection({
                 </li>
               </ul>
             )}
-            {mode === "sakit" && (
+            {requestType === "sakit" && (
               <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
                 <li>
                   • Pengajuan sakit untuk durasi{" "}
-                  <strong>lebih dari 1 hari</strong> wajib melampirkan Surat
-                  Keterangan Dokter.
+                  <strong>lebih dari 1 hari</strong> disarankan melampirkan
+                  Surat Keterangan Dokter.
                 </li>
                 <li>
                   • Pengajuan sakit tidak mengurangi saldo cuti tahunan Anda.
                 </li>
                 <li>
-                  • Anda dapat mengunggah foto surat dokter langsung dari kamera
-                  ponsel atau file PDF.
+                  • Foto surat dokter dapat diunggah langsung dari kamera ponsel
+                  atau file PDF.
                 </li>
               </ul>
             )}
-            {mode === "izin" && (
+            {requestType === "izin_pulang_cepat" && (
               <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
                 <li>
-                  • <strong>Izin Pulang Cepat</strong>: Ajukan sebelum
-                  meninggalkan kantor dan tetap lakukan absen pulang saat
-                  berangkat.
+                  • Ajukan izin pulang cepat sebelum meninggalkan kantor dan
+                  pastikan tugas prioritas telah terkoordinasi.
                 </li>
                 <li>
-                  • <strong>Izin Datang Terlambat</strong>: Informasikan estimasi
-                  waktu kedatangan seawal mungkin agar tim operasional
-                  mengetahui jadwal Anda.
+                  • Tetap lakukan <strong>Absen Pulang</strong> pada menu
+                  Absensi Online saat meninggalkan kantor.
+                </li>
+              </ul>
+            )}
+            {requestType === "izin_datang_terlambat" && (
+              <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+                <li>
+                  • Kirim form izin seawal mungkin beserta perkiraan jam tiba
+                  agar tim mengetahui jadwal Anda.
                 </li>
                 <li>
-                  • Status persetujuan dari HRD akan tampil langsung di tabel
-                  riwayat di bawah.
+                  • Tetap lakukan <strong>Absen Masuk</strong> pada menu Absensi
+                  Online setibanya di kantor.
                 </li>
               </ul>
             )}
@@ -620,24 +607,37 @@ export function RequestFormSection({
         </div>
       </div>
 
-      {/* History List */}
+      {/* Unified History List */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="p-5 sm:p-6 border-b border-slate-100">
-          <h3 className="text-base font-bold text-slate-900">
-            Riwayat{" "}
-            {mode === "cuti"
-              ? "Pengajuan Cuti"
-              : mode === "sakit"
-                ? "Pengajuan Sakit"
-                : "Izin Pulang Cepat & Terlambat"}
-          </h3>
+        <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Riwayat Permintaan Leave &amp; Izin Saya
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Pantau status persetujuan cuti, sakit, pulang cepat, dan datang
+              terlambat di satu tempat
+            </p>
+          </div>
+          <select
+            value={historyFilter}
+            onChange={(e) => setHistoryFilter(e.target.value)}
+            className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="all">Semua Tipe</option>
+            {LEAVE_TYPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
-                <th className="py-3 px-5">Jenis &amp; Kategori</th>
+                <th className="py-3 px-5">Tipe &amp; Kategori</th>
                 <th className="py-3 px-4">Tanggal / Jam</th>
                 <th className="py-3 px-4">Alasan</th>
                 <th className="py-3 px-4">Status</th>
@@ -652,14 +652,14 @@ export function RequestFormSection({
                     Memuat riwayat pengajuan...
                   </td>
                 </tr>
-              ) : requests.length === 0 ? (
+              ) : filteredRequests.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-400">
                     Belum ada pengajuan yang tercatat.
                   </td>
                 </tr>
               ) : (
-                requests.map((req) => (
+                filteredRequests.map((req) => (
                   <tr key={req.id} className="hover:bg-slate-50/70 transition">
                     <td className="py-3.5 px-5">
                       <RequestTypeBadge type={req.request_type} />
