@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  Banknote,
   Calendar,
   Camera,
   CheckCircle2,
@@ -29,7 +30,7 @@ import {
   AttendanceStatusBadge,
 } from "./StatusBadge";
 
-export type PortalTab = "dashboard" | "attendance" | "leave" | "hrd";
+export type PortalTab = "dashboard" | "attendance" | "leave" | "payslip" | "hrd";
 
 interface DashboardHomeProps {
   user: UserProfile;
@@ -64,14 +65,14 @@ export function DashboardHome({
 
   useEffect(() => {
     const tick = () => {
-      const formatted = new Intl.DateTimeFormat("id-ID", {
+      const formatted = new Intl.DateTimeFormat("en-GB", {
         timeZone: "Asia/Jakarta",
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
         hour12: false,
       }).format(new Date());
-      setClockText(formatted.replaceAll(".", ":"));
+      setClockText(formatted);
     };
     tick();
     const t = setInterval(tick, 1000);
@@ -91,11 +92,11 @@ export function DashboardHome({
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-200">
-              {settings?.company_name || "Portal HRD Perusahaan"} •{" "}
+              {settings?.company_name || "Corporate HR Portal"} •{" "}
               {formatFullDateID()}
             </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold mt-1.5 tracking-tight">
-              Halo, {user.name}
+              Hello, {user.name}
             </h1>
             <p className="text-sm text-indigo-100 mt-1">
               {user.position} — {user.department} ({user.employee_code})
@@ -105,7 +106,7 @@ export function DashboardHome({
           <div className="flex flex-wrap items-center gap-4">
             <div className="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl px-5 py-3">
               <p className="text-[11px] text-indigo-100 font-medium">
-                Waktu Sekarang (WIB)
+                Current Time (WIB)
               </p>
               <p className="font-mono text-2xl font-extrabold tracking-wider">
                 {clockText || "--:--:--"}
@@ -119,10 +120,10 @@ export function DashboardHome({
             >
               <Camera className="w-4 h-4" />
               {!todayAttendance?.clock_in_at
-                ? "Absen Masuk Sekarang"
+                ? "Clock In Now"
                 : !todayAttendance?.clock_out_at
-                  ? "Absen Pulang Sekarang"
-                  : "Lihat Absensi Hari Ini"}
+                  ? "Clock Out Now"
+                  : "View Today's Attendance"}
             </button>
           </div>
         </div>
@@ -133,7 +134,7 @@ export function DashboardHome({
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-semibold text-slate-500">
-              Absensi Hari Ini
+              Today&apos;s Attendance
             </span>
             <AttendanceStatusBadge
               status={todayAttendance?.clock_in_status}
@@ -142,13 +143,13 @@ export function DashboardHome({
           </div>
           <div className="flex items-baseline justify-between">
             <div>
-              <p className="text-xs text-slate-400">Masuk</p>
+              <p className="text-xs text-slate-400">Clock In</p>
               <p className="text-lg font-extrabold text-slate-900">
                 {formatTimeWIB(todayAttendance?.clock_in_at)}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-slate-400">Pulang</p>
+              <p className="text-xs text-slate-400">Clock Out</p>
               <p className="text-lg font-extrabold text-slate-900">
                 {formatTimeWIB(todayAttendance?.clock_out_at)}
               </p>
@@ -159,20 +160,20 @@ export function DashboardHome({
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-500">
-              Kehadiran Bulan Ini
+              This Month&apos;s Attendance
             </span>
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-extrabold text-slate-900">
             {summary.monthAttendance.total_days}{" "}
-            <span className="text-xs font-semibold text-slate-400">hari</span>
+            <span className="text-xs font-semibold text-slate-400">days</span>
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            Tepat waktu:{" "}
+            On time:{" "}
             <strong className="text-emerald-600">
               {summary.monthAttendance.on_time_days}
             </strong>{" "}
-            • Terlambat:{" "}
+            • Late:{" "}
             <strong className="text-amber-600">
               {summary.monthAttendance.late_days}
             </strong>
@@ -182,14 +183,14 @@ export function DashboardHome({
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-500">
-              Sisa Cuti Tahunan
+              Annual Leave Balance
             </span>
             <Calendar className="w-4 h-4 text-indigo-500" />
           </div>
           <p className="text-2xl font-extrabold text-slate-900">
             {remainingLeave}{" "}
             <span className="text-xs font-semibold text-slate-400">
-              / {user.annual_leave_quota} hari
+              / {user.annual_leave_quota} days
             </span>
           </p>
           <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden">
@@ -211,18 +212,18 @@ export function DashboardHome({
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-500">
-              Pengajuan Menunggu
+              Pending Requests
             </span>
             <ClipboardList className="w-4 h-4 text-amber-500" />
           </div>
           <p className="text-2xl font-extrabold text-slate-900">
             {summary.myPendingRequests}{" "}
             <span className="text-xs font-semibold text-slate-400">
-              pengajuan
+              requests
             </span>
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            Menunggu tinjauan dari Admin HRD
+            Awaiting review from HR Admin
           </p>
         </div>
       </div>
@@ -236,10 +237,10 @@ export function DashboardHome({
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                Pengumuman Perusahaan
+                Company Announcements
               </h2>
               <p className="text-[11px] text-slate-500">
-                Informasi terbaru dari Manajemen &amp; HRD
+                Latest updates from Management &amp; HR
               </p>
             </div>
           </div>
@@ -249,14 +250,14 @@ export function DashboardHome({
               onClick={() => onNavigate("hrd")}
               className="text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
             >
-              Kelola Pengumuman →
+              Manage Announcements →
             </button>
           )}
         </div>
 
         {announcements.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-400">
-            Belum ada pengumuman perusahaan saat ini.
+            No company announcements at this time.
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -272,11 +273,11 @@ export function DashboardHome({
                   {ann.is_pinned && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
                       <Pin className="w-3 h-3" />
-                      Disematkan
+                      Pinned
                     </span>
                   )}
                   <span className="text-[11px] text-slate-400">
-                    {formatDateID(ann.created_at)} • {ann.author_name || "HRD"}
+                    {formatDateID(ann.created_at)} • {ann.author_name || "HR"}
                   </span>
                 </div>
                 <h3 className="text-sm font-bold text-slate-900">
@@ -291,7 +292,7 @@ export function DashboardHome({
         )}
       </div>
 
-      {/* HRD Admin Quick Overview Banner */}
+      {/* HR Admin Quick Overview Banner */}
       {user.role === "hrd" && summary.hrd && (
         <div className="bg-slate-900 text-white rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
@@ -299,20 +300,20 @@ export function DashboardHome({
               <ShieldCheck className="w-5 h-5 text-indigo-300" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Ringkasan Admin HRD</h2>
+              <h2 className="text-base font-bold">HR Admin Overview</h2>
               <div className="flex flex-wrap gap-x-5 gap-y-1 mt-1 text-xs text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-sky-400" />
-                  Hadir hari ini:{" "}
+                  Present today:{" "}
                   <strong className="text-white">
                     {summary.hrd.presentToday} / {summary.hrd.totalEmployees}
                   </strong>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <ClipboardList className="w-3.5 h-3.5 text-amber-400" />
-                  Menunggu persetujuan:{" "}
+                  Pending approvals:{" "}
                   <strong className="text-amber-300">
-                    {summary.hrd.pendingRequests} pengajuan
+                    {summary.hrd.pendingRequests} request(s)
                   </strong>
                 </span>
               </div>
@@ -324,7 +325,7 @@ export function DashboardHome({
             onClick={() => onNavigate("hrd")}
             className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl inline-flex items-center gap-2 shrink-0 cursor-pointer"
           >
-            Buka Panel Admin HRD
+            Open HR Admin Panel
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -333,7 +334,7 @@ export function DashboardHome({
       {/* Quick Action Cards */}
       <div>
         <h2 className="text-base font-bold text-slate-900 mb-3.5">
-          Layanan Mandiri Karyawan
+          Employee Self-Service
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <button
@@ -344,9 +345,11 @@ export function DashboardHome({
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
               <Camera className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900 text-sm">Absensi Online</h3>
+            <h3 className="font-bold text-slate-900 text-sm">
+              Online Attendance
+            </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Clock-in &amp; clock-out dengan deteksi GPS dan foto kamera.
+              Clock in &amp; clock out with GPS location and live camera selfie.
             </p>
           </button>
 
@@ -358,9 +361,9 @@ export function DashboardHome({
             <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
               <Calendar className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900 text-sm">Pengajuan Cuti</h3>
+            <h3 className="font-bold text-slate-900 text-sm">Leave Request</h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Cuti tahunan, menikah, melahirkan, atau keperluan penting.
+              Submit annual, marriage, maternity, or personal leave requests.
             </p>
           </button>
 
@@ -372,11 +375,9 @@ export function DashboardHome({
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
               <Stethoscope className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900 text-sm">
-              Pengajuan Sakit
-            </h3>
+            <h3 className="font-bold text-slate-900 text-sm">Sick Leave</h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Laporkan izin sakit dan unggah surat keterangan dokter.
+              Report sick absence and attach a medical certificate.
             </p>
           </button>
 
@@ -389,10 +390,10 @@ export function DashboardHome({
               <Clock className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-slate-900 text-sm">
-              Izin Pulang / Terlambat
+              Early Leave / Late Arrival
             </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Form resmi untuk izin pulang lebih awal atau datang terlambat.
+              Official form for leaving early or arriving late.
             </p>
           </button>
 
@@ -405,10 +406,10 @@ export function DashboardHome({
               <Timer className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-slate-900 text-sm">
-              Pengajuan Lembur
+              Overtime Request
             </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Ajukan jadwal lembur dengan perhitungan jam otomatis.
+              Submit overtime hours with automatic duration calculation.
             </p>
           </button>
 
@@ -421,10 +422,26 @@ export function DashboardHome({
               <FileEdit className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-slate-900 text-sm">
-              Koreksi Absensi
+              Attendance Correction
             </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Perbaiki jam masuk/pulang karena lupa absen atau kendala GPS.
+              Fix missed clock-in/out records or GPS/device issues.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("payslip")}
+            className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
+              <Banknote className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm">
+              Monthly Payslips
+            </h3>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              View salary breakdown, overtime pay, deductions &amp; print PDF.
             </p>
           </button>
         </div>

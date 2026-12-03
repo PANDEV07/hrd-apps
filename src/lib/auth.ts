@@ -121,6 +121,10 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
         position,
         annual_leave_quota,
         annual_leave_used,
+        base_salary,
+        allowance,
+        overtime_rate_per_hour,
+        late_penalty_per_day,
         is_active,
         created_at
       FROM users

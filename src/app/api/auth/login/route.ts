@@ -10,7 +10,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "DATABASE_URL Neon belum diatur. Silakan tambahkan DATABASE_URL di file .env.local atau Environment Variables Vercel.",
+            "Neon DATABASE_URL is not configured. Please set DATABASE_URL in .env.local or Vercel Environment Variables.",
         },
         { status: 503 }
       );
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
 
     if (!email || !password) {
       return NextResponse.json(
-        { error: "Email dan password wajib diisi." },
+        { error: "Email and password are required." },
         { status: 400 }
       );
     }
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
     if (rows.length === 0) {
       return NextResponse.json(
-        { error: "Email atau password tidak sesuai." },
+        { error: "Invalid email or password." },
         { status: 401 }
       );
     }
@@ -62,14 +62,14 @@ export async function POST(request: Request) {
 
     if (!user.is_active) {
       return NextResponse.json(
-        { error: "Akun Anda sedang dinonaktifkan. Hubungi HRD." },
+        { error: "Your account has been deactivated. Please contact HR." },
         { status: 403 }
       );
     }
 
     if (!verifyPassword(password, user.password_hash)) {
       return NextResponse.json(
-        { error: "Email atau password tidak sesuai." },
+        { error: "Invalid email or password." },
         { status: 401 }
       );
     }
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
         error:
           err instanceof Error
             ? err.message
-            : "Terjadi kesalahan saat proses login.",
+            : "An error occurred while signing in.",
       },
       { status: 500 }
     );

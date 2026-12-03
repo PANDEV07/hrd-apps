@@ -14,6 +14,8 @@ export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled";
 
 export type AnnouncementCategory = "info" | "penting" | "acara";
 
+export type PayrollStatus = "draft" | "published" | "paid";
+
 export interface UserProfile {
   id: number;
   employee_code: string;
@@ -24,6 +26,10 @@ export interface UserProfile {
   position: string;
   annual_leave_quota: number;
   annual_leave_used: number;
+  base_salary: number;
+  allowance: number;
+  overtime_rate_per_hour: number;
+  late_penalty_per_day: number;
   is_active: boolean;
   created_at: string;
 }
@@ -93,6 +99,32 @@ export interface AnnouncementRecord {
   created_at: string;
 }
 
+export interface PayrollRecord {
+  id: number;
+  user_id: number;
+  employee_name?: string;
+  employee_code?: string;
+  department?: string;
+  position?: string;
+  period_month: string;
+  base_salary: number;
+  allowance: number;
+  overtime_hours: number;
+  overtime_pay: number;
+  bonus: number;
+  late_count: number;
+  late_deduction: number;
+  bpjs_deduction: number;
+  other_deduction: number;
+  net_salary: number;
+  present_days: number;
+  status: PayrollStatus;
+  note: string | null;
+  generated_by: number | null;
+  published_at: string | null;
+  created_at: string;
+}
+
 export interface CompanySettings {
   id: number;
   company_name: string;
@@ -106,23 +138,55 @@ export interface CompanySettings {
 }
 
 export const REQUEST_TYPE_LABELS: Record<RequestType, string> = {
-  cuti: "Pengajuan Cuti",
-  sakit: "Pengajuan Sakit",
-  izin_pulang_cepat: "Izin Pulang Cepat",
-  izin_datang_terlambat: "Izin Datang Terlambat",
-  lembur: "Pengajuan Lembur",
-  koreksi_absensi: "Koreksi Absensi",
+  cuti: "Leave Request",
+  sakit: "Sick Leave",
+  izin_pulang_cepat: "Early Leave Permission",
+  izin_datang_terlambat: "Late Arrival Permission",
+  lembur: "Overtime Request",
+  koreksi_absensi: "Attendance Correction",
 };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
-  pending: "Menunggu Persetujuan",
-  approved: "Disetujui",
-  rejected: "Ditolak",
-  cancelled: "Dibatalkan",
+  pending: "Pending Approval",
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
 };
 
 export const ANNOUNCEMENT_CATEGORY_LABELS: Record<AnnouncementCategory, string> = {
-  info: "Informasi",
-  penting: "Penting",
-  acara: "Agenda / Acara",
+  info: "Information",
+  penting: "Important",
+  acara: "Event",
 };
+
+export const PAYROLL_STATUS_LABELS: Record<PayrollStatus, string> = {
+  draft: "Draft",
+  published: "Published",
+  paid: "Paid",
+};
+
+export const WORK_MODE_LABELS: Record<WorkMode, string> = {
+  WFO: "WFO",
+  WFH: "WFH",
+  Dinas: "Field Duty",
+};
+
+export function formatRupiah(amount: number | null | undefined): string {
+  const value = Number(amount || 0);
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+export function formatMonthLabelID(yyyyMm: string): string {
+  const [y, m] = yyyyMm.split("-").map(Number);
+  if (!y || !m) return yyyyMm;
+  const d = new Date(Date.UTC(y, m - 1, 15));
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(d);
+}

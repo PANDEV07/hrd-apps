@@ -48,10 +48,19 @@ async function main() {
       position VARCHAR(80) NOT NULL,
       annual_leave_quota INTEGER NOT NULL DEFAULT 12,
       annual_leave_used INTEGER NOT NULL DEFAULT 0,
+      base_salary INTEGER NOT NULL DEFAULT 5000000,
+      allowance INTEGER NOT NULL DEFAULT 500000,
+      overtime_rate_per_hour INTEGER NOT NULL DEFAULT 35000,
+      late_penalty_per_day INTEGER NOT NULL DEFAULT 25000,
       is_active BOOLEAN NOT NULL DEFAULT TRUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
+
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS base_salary INTEGER NOT NULL DEFAULT 5000000`;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS allowance INTEGER NOT NULL DEFAULT 500000`;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS overtime_rate_per_hour INTEGER NOT NULL DEFAULT 35000`;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS late_penalty_per_day INTEGER NOT NULL DEFAULT 25000`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS attendances (
@@ -136,6 +145,33 @@ async function main() {
     )
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS payrolls (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      period_month VARCHAR(7) NOT NULL,
+      base_salary INTEGER NOT NULL DEFAULT 0,
+      allowance INTEGER NOT NULL DEFAULT 0,
+      overtime_hours DOUBLE PRECISION NOT NULL DEFAULT 0,
+      overtime_pay INTEGER NOT NULL DEFAULT 0,
+      bonus INTEGER NOT NULL DEFAULT 0,
+      late_count INTEGER NOT NULL DEFAULT 0,
+      late_deduction INTEGER NOT NULL DEFAULT 0,
+      bpjs_deduction INTEGER NOT NULL DEFAULT 0,
+      other_deduction INTEGER NOT NULL DEFAULT 0,
+      net_salary INTEGER NOT NULL DEFAULT 0,
+      present_days INTEGER NOT NULL DEFAULT 0,
+      status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (
+        status IN ('draft', 'published', 'paid')
+      ),
+      note TEXT,
+      generated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      published_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (user_id, period_month)
+    )
+  `;
+
   const officeName = process.env.OFFICE_NAME || "Kantor Pusat Jakarta";
   const officeLat = Number(process.env.OFFICE_LAT || -6.175392);
   const officeLng = Number(process.env.OFFICE_LNG || 106.827153);
@@ -163,36 +199,18 @@ async function main() {
     const empPass = hashPassword("karyawan123");
     await sql`
       INSERT INTO users (
-        employee_code, name, email, password_hash, role, department, position, annual_leave_quota, annual_leave_used
+        employee_code, name, email, password_hash, role, department, position,
+        annual_leave_quota, annual_leave_used, base_salary, allowance, overtime_rate_per_hour, late_penalty_per_day
       )
       VALUES
-        ('HRD-001', 'Siti Rahmawati', 'hrd@perusahaan.id', ${hrdPass}, 'hrd', 'Human Resources', 'HRD Manager', 12, 2),
-        ('EMP-001', 'Budi Santoso', 'budi@perusahaan.id', ${empPass}, 'employee', 'Engineering', 'Software Engineer', 12, 3),
-        ('EMP-002', 'Nadia Kusuma', 'nadia@perusahaan.id', ${empPass}, 'employee', 'Product & Design', 'UI/UX Designer', 12, 1),
-        ('EMP-003', 'Dimas Pratama', 'dimas@perusahaan.id', ${empPass}, 'employee', 'Finance', 'Finance Analyst', 12, 0)
-    `;
-    console.log("Akun demo berhasil dibuat:");
-    console.log("  - Admin HRD : hrd@perusahaan.id / hrd12345");
-    console.log("  - Karyawan  : budi@perusahaan.id / karyawan123");
-  }
-
-  const [{ total: annTotal }] = await sql`SELECT COUNT(*)::int AS total FROM announcements`;
-  if (annTotal === 0) {
-    const hrdRows = await sql`SELECT id FROM users WHERE role = 'hrd' ORDER BY id ASC LIMIT 1`;
-    const hrdId = hrdRows[0]?.id ?? null;
-    await sql`
-      INSERT INTO announcements (title, content, category, is_pinned, created_by)
-      VALUES (
-        'Selamat Datang di Portal HRD Online',
-        'Seluruh absensi harian, pengajuan cuti, sakit, izin, lembur, dan koreksi absensi kini dapat dilakukan melalui portal ini. Pastikan GPS dan kamera aktif saat melakukan absen masuk/pulang.',
-        'penting',
-        TRUE,
-        ${hrdId}
-      )
+        ('HRD-001', 'Siti Rahmawati', 'hrd@perusahaan.id', ${hrdPass}, 'hrd', 'Human Resources', 'HRD Manager', 12, 2, 9500000, 1500000, 55000, 25000),
+        ('EMP-001', 'Budi Santoso', 'budi@perusahaan.id', ${empPass}, 'employee', 'Engineering', 'Software Engineer', 12, 3, 8000000, 1000000, 50000, 25000),
+        ('EMP-002', 'Nadia Kusuma', 'nadia@perusahaan.id', ${empPass}, 'employee', 'Product & Design', 'UI/UX Designer', 12, 1, 7000000, 800000, 45000, 25000),
+        ('EMP-003', 'Dimas Pratama', 'dimas@perusahaan.id', ${empPass}, 'employee', 'Finance', 'Finance Analyst', 12, 0, 6500000, 750000, 40000, 25000)
     `;
   }
 
-  console.log("Inisialisasi & migrasi database Neon Postgres selesai!");
+  console.log("Inisialisasi & migrasi payroll Neon Postgres selesai!");
 }
 
 main().catch((err) => {

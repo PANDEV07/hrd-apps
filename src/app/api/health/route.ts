@@ -10,7 +10,7 @@ export async function GET() {
         ok: false,
         configured: false,
         message:
-          "DATABASE_URL belum diatur. Tambahkan connection string Neon Postgres di .env.local atau Vercel Environment Variables.",
+          "DATABASE_URL is not configured. Add your Neon Postgres connection string in .env.local or Vercel Environment Variables.",
       },
       { status: 503 }
     );

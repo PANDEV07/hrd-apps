@@ -35,46 +35,46 @@ export function timeToMinutes(hhmm: string): number {
 }
 
 /**
- * Formats an ISO timestamp into readable Indonesian time (e.g., "08:14 WIB").
+ * Formats an ISO timestamp into readable time (e.g., "08:14 WIB").
  */
 export function formatTimeWIB(iso: string | null | undefined): string {
   if (!iso) return "-";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "-";
-  const t = new Intl.DateTimeFormat("id-ID", {
+  const t = new Intl.DateTimeFormat("en-GB", {
     timeZone: APP_TIMEZONE,
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   }).format(d);
-  return `${t.replace(".", ":")} WIB`;
+  return `${t} WIB`;
 }
 
 /**
- * Formats a YYYY-MM-DD date string or ISO string into Indonesian date (e.g., "3 Des 2026").
+ * Formats a YYYY-MM-DD date string or ISO string into readable English date (e.g., "Dec 3, 2026").
  */
 export function formatDateID(dateStr: string | null | undefined): string {
   if (!dateStr) return "-";
   const clean = dateStr.length === 10 ? `${dateStr}T00:00:00+07:00` : dateStr;
   const d = new Date(clean);
   if (Number.isNaN(d.getTime())) return dateStr;
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat("en-US", {
     timeZone: APP_TIMEZONE,
-    day: "numeric",
     month: "short",
+    day: "numeric",
     year: "numeric",
   }).format(d);
 }
 
 /**
- * Formats a YYYY-MM-DD date string with weekday (e.g., "Kamis, 3 Desember 2026").
+ * Formats a Date with weekday (e.g., "Thursday, December 3, 2026").
  */
 export function formatFullDateID(date: Date = new Date()): string {
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat("en-US", {
     timeZone: APP_TIMEZONE,
     weekday: "long",
-    day: "numeric",
     month: "long",
+    day: "numeric",
     year: "numeric",
   }).format(date);
 }
@@ -99,7 +99,7 @@ export function calculateDistanceMeters(
   lat2: number,
   lng2: number
 ): number {
-  const R = 6371000; // Earth radius in meters
+  const R = 6371000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
   const dLng = toRad(lng2 - lng1);

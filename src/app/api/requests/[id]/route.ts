@@ -19,7 +19,7 @@ export async function PATCH(
     const { id } = await context.params;
     const requestId = Number(id);
     if (!Number.isInteger(requestId) || requestId <= 0) {
-      return NextResponse.json({ error: "ID pengajuan tidak valid." }, { status: 400 });
+      return NextResponse.json({ error: "Invalid request ID." }, { status: 400 });
     }
 
     const body = await request.json();
@@ -42,7 +42,7 @@ export async function PATCH(
     `;
     if (rows.length === 0) {
       return NextResponse.json(
-        { error: "Pengajuan tidak ditemukan." },
+        { error: "Request not found." },
         { status: 404 }
       );
     }
@@ -62,7 +62,7 @@ export async function PATCH(
 
     if (existing.status !== "pending") {
       return NextResponse.json(
-        { error: "Pengajuan ini sudah diproses sebelumnya." },
+        { error: "This request has already been processed." },
         { status: 409 }
       );
     }
@@ -70,19 +70,19 @@ export async function PATCH(
     if (action === "cancel") {
       if (existing.user_id !== user.id && user.role !== "hrd") {
         return NextResponse.json(
-          { error: "Anda tidak memiliki izin membatalkan pengajuan ini." },
+          { error: "You do not have permission to cancel this request." },
           { status: 403 }
         );
       }
 
       const updated = await sql`
         UPDATE hr_requests
-        SET status = 'cancelled', reviewed_at = NOW(), review_note = 'Dibatalkan oleh pemohon'
+        SET status = 'cancelled', reviewed_at = NOW(), review_note = 'Cancelled by requester'
         WHERE id = ${requestId}
         RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date, TO_CHAR(end_date, 'YYYY-MM-DD') AS end_date
       `;
       return NextResponse.json({
-        message: "Pengajuan berhasil dibatalkan.",
+        message: "Request cancelled successfully.",
         request: updated[0],
       });
     }
@@ -90,7 +90,7 @@ export async function PATCH(
     if (action === "approve" || action === "reject") {
       if (user.role !== "hrd") {
         return NextResponse.json(
-          { error: "Hanya Admin HRD yang dapat menyetujui atau menolak pengajuan." },
+          { error: "Only HR Admins can approve or reject requests." },
           { status: 403 }
         );
       }
@@ -108,12 +108,12 @@ export async function PATCH(
         RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date, TO_CHAR(end_date, 'YYYY-MM-DD') AS end_date
       `;
 
-      // Automatically deduct annual leave quota when Cuti Tahunan is approved
-      if (
-        action === "approve" &&
-        existing.request_type === "cuti" &&
-        (existing.sub_category === "Cuti Tahunan" || !existing.sub_category)
-      ) {
+      const isAnnualLeave =
+        existing.sub_category === "Annual Leave" ||
+        existing.sub_category === "Cuti Tahunan" ||
+        !existing.sub_category;
+
+      if (action === "approve" && existing.request_type === "cuti" && isAnnualLeave) {
         await sql`
           UPDATE users
           SET annual_leave_used = annual_leave_used + ${existing.total_days}
@@ -121,7 +121,6 @@ export async function PATCH(
         `;
       }
 
-      // Automatically apply corrected clock-in / clock-out to attendances table when Koreksi Absensi is approved
       if (action === "approve" && existing.request_type === "koreksi_absensi") {
         const settingsRows = await sql`SELECT * FROM company_settings WHERE id = 1 LIMIT 1`;
         const settings = settingsRows[0] as unknown as CompanySettings | undefined;
@@ -149,33 +148,17 @@ export async function PATCH(
               : "normal"
           : null;
 
-        const correctionLabel = `Koreksi HRD (${existing.sub_category || "Koreksi Absensi"})`;
+        const correctionLabel = `HR Correction (${existing.sub_category || "Attendance Correction"})`;
 
         await sql`
           INSERT INTO attendances (
-            user_id,
-            work_date,
-            clock_in_at,
-            clock_in_address,
-            clock_in_status,
-            clock_in_note,
-            clock_out_at,
-            clock_out_address,
-            clock_out_status,
-            clock_out_note,
-            work_mode
+            user_id, work_date, clock_in_at, clock_in_address, clock_in_status, clock_in_note,
+            clock_out_at, clock_out_address, clock_out_status, clock_out_note, work_mode
           )
           VALUES (
-            ${existing.user_id},
-            ${existing.start_date_str}::date,
-            ${clockInIso}::timestamptz,
-            ${clockInIso ? correctionLabel : null},
-            ${clockInStatus},
-            ${clockInIso ? existing.reason : null},
-            ${clockOutIso}::timestamptz,
-            ${clockOutIso ? correctionLabel : null},
-            ${clockOutStatus},
-            ${clockOutIso ? existing.reason : null},
+            ${existing.user_id}, ${existing.start_date_str}::date,
+            ${clockInIso}::timestamptz, ${clockInIso ? correctionLabel : null}, ${clockInStatus}, ${clockInIso ? existing.reason : null},
+            ${clockOutIso}::timestamptz, ${clockOutIso ? correctionLabel : null}, ${clockOutStatus}, ${clockOutIso ? existing.reason : null},
             'WFO'
           )
           ON CONFLICT (user_id, work_date) DO UPDATE SET
@@ -194,18 +177,18 @@ export async function PATCH(
         message:
           action === "approve"
             ? existing.request_type === "koreksi_absensi"
-              ? "Koreksi absensi disetujui dan data kehadiran otomatis diperbarui."
-              : "Pengajuan berhasil disetujui."
-            : "Pengajuan telah ditolak.",
+              ? "Attendance correction approved and attendance record updated automatically."
+              : "Request approved successfully."
+            : "Request has been rejected.",
         request: updated[0],
       });
     }
 
-    return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid action." }, { status: 400 });
   } catch (err) {
     console.error("PATCH /api/requests/[id] error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal memproses pengajuan." },
+      { error: err instanceof Error ? err.message : "Failed to process request." },
       { status: 500 }
     );
   }

@@ -1,10 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NusantaraHR — Portal Absensi & Layanan HRD",
+  title: "NusantaraHR — Attendance, Leave & Payroll HR Portal",
   description:
-    "Sistem HRD terintegrasi untuk absensi online GPS & kamera, pengajuan cuti, pengajuan sakit, izin pulang cepat, dan izin datang terlambat.",
+    "Integrated corporate HR portal for GPS & camera attendance, leave, sick, early/late permission, overtime, attendance correction, and payroll payslips.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+  themeColor: "#4f46e5",
 };
 
 export default function RootLayout({
@@ -13,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id">
+    <html lang="en">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link

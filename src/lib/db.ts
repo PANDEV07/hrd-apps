@@ -76,10 +76,20 @@ export async function ensureDatabaseInitialized(): Promise<void> {
         position VARCHAR(80) NOT NULL,
         annual_leave_quota INTEGER NOT NULL DEFAULT 12,
         annual_leave_used INTEGER NOT NULL DEFAULT 0,
+        base_salary INTEGER NOT NULL DEFAULT 5000000,
+        allowance INTEGER NOT NULL DEFAULT 500000,
+        overtime_rate_per_hour INTEGER NOT NULL DEFAULT 35000,
+        late_penalty_per_day INTEGER NOT NULL DEFAULT 25000,
         is_active BOOLEAN NOT NULL DEFAULT TRUE,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
+
+    // Safe idempotent salary columns for existing users table
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS base_salary INTEGER NOT NULL DEFAULT 5000000`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS allowance INTEGER NOT NULL DEFAULT 500000`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS overtime_rate_per_hour INTEGER NOT NULL DEFAULT 35000`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS late_penalty_per_day INTEGER NOT NULL DEFAULT 25000`;
 
     await sql`
       CREATE TABLE IF NOT EXISTS attendances (
@@ -133,7 +143,6 @@ export async function ensureDatabaseInitialized(): Promise<void> {
       )
     `;
 
-    // Safe idempotent migrations for existing Neon tables (overtime & attendance correction)
     await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS end_time VARCHAR(10)`;
     await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS duration_hours DOUBLE PRECISION`;
     await sql`ALTER TABLE hr_requests DROP CONSTRAINT IF EXISTS hr_requests_request_type_check`;
@@ -162,6 +171,33 @@ export async function ensureDatabaseInitialized(): Promise<void> {
         is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
         created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS payrolls (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        period_month VARCHAR(7) NOT NULL,
+        base_salary INTEGER NOT NULL DEFAULT 0,
+        allowance INTEGER NOT NULL DEFAULT 0,
+        overtime_hours DOUBLE PRECISION NOT NULL DEFAULT 0,
+        overtime_pay INTEGER NOT NULL DEFAULT 0,
+        bonus INTEGER NOT NULL DEFAULT 0,
+        late_count INTEGER NOT NULL DEFAULT 0,
+        late_deduction INTEGER NOT NULL DEFAULT 0,
+        bpjs_deduction INTEGER NOT NULL DEFAULT 0,
+        other_deduction INTEGER NOT NULL DEFAULT 0,
+        net_salary INTEGER NOT NULL DEFAULT 0,
+        present_days INTEGER NOT NULL DEFAULT 0,
+        status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (
+          status IN ('draft', 'published', 'paid')
+        ),
+        note TEXT,
+        generated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        published_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (user_id, period_month)
       )
     `;
 
@@ -198,74 +234,21 @@ export async function ensureDatabaseInitialized(): Promise<void> {
 
       const insertedUsers = await sql`
         INSERT INTO users (
-          employee_code, name, email, password_hash, role, department, position, annual_leave_quota, annual_leave_used
+          employee_code, name, email, password_hash, role, department, position,
+          annual_leave_quota, annual_leave_used, base_salary, allowance, overtime_rate_per_hour, late_penalty_per_day
         )
         VALUES
-          ('HRD-001', 'Siti Rahmawati', 'hrd@perusahaan.id', ${hrdPass}, 'hrd', 'Human Resources', 'HRD Manager', 12, 2),
-          ('EMP-001', 'Budi Santoso', 'budi@perusahaan.id', ${empPass}, 'employee', 'Engineering', 'Software Engineer', 12, 3),
-          ('EMP-002', 'Nadia Kusuma', 'nadia@perusahaan.id', ${empPass}, 'employee', 'Product & Design', 'UI/UX Designer', 12, 1),
-          ('EMP-003', 'Dimas Pratama', 'dimas@perusahaan.id', ${empPass}, 'employee', 'Finance', 'Finance Analyst', 12, 0)
+          ('HRD-001', 'Siti Rahmawati', 'hrd@perusahaan.id', ${hrdPass}, 'hrd', 'Human Resources', 'HRD Manager', 12, 2, 9500000, 1500000, 55000, 25000),
+          ('EMP-001', 'Budi Santoso', 'budi@perusahaan.id', ${empPass}, 'employee', 'Engineering', 'Software Engineer', 12, 3, 8000000, 1000000, 50000, 25000),
+          ('EMP-002', 'Nadia Kusuma', 'nadia@perusahaan.id', ${empPass}, 'employee', 'Product & Design', 'UI/UX Designer', 12, 1, 7000000, 800000, 45000, 25000),
+          ('EMP-003', 'Dimas Pratama', 'dimas@perusahaan.id', ${empPass}, 'employee', 'Finance', 'Finance Analyst', 12, 0, 6500000, 750000, 40000, 25000)
         RETURNING id, employee_code
       `;
 
-      const budi = insertedUsers.find((u) => u.employee_code === "EMP-001");
-      const nadia = insertedUsers.find((u) => u.employee_code === "EMP-002");
       const hrd = insertedUsers.find((u) => u.employee_code === "HRD-001");
       hrdUserId = (hrd?.id as number) ?? null;
-
-      if (budi && nadia && hrd) {
-        await sql`
-          INSERT INTO hr_requests (
-            user_id, request_type, sub_category, start_date, end_date, total_days, requested_time, reason, status, reviewed_by, reviewed_at, review_note
-          )
-          VALUES
-            (
-              ${budi.id},
-              'cuti',
-              'Cuti Tahunan',
-              CURRENT_DATE + INTERVAL '5 days',
-              CURRENT_DATE + INTERVAL '7 days',
-              3,
-              NULL,
-              'Acara keluarga di luar kota, seluruh pekerjaan sprint sudah di-handover ke tim.',
-              'pending',
-              NULL,
-              NULL,
-              NULL
-            ),
-            (
-              ${nadia.id},
-              'izin_pulang_cepat',
-              'Keperluan Medis',
-              CURRENT_DATE + INTERVAL '1 day',
-              CURRENT_DATE + INTERVAL '1 day',
-              1,
-              '15:00',
-              'Kontrol rutin dokter gigi pada pukul 16:00 WIB.',
-              'pending',
-              NULL,
-              NULL,
-              NULL
-            ),
-            (
-              ${budi.id},
-              'sakit',
-              'Rawat Jalan',
-              CURRENT_DATE - INTERVAL '10 days',
-              CURRENT_DATE - INTERVAL '9 days',
-              2,
-              NULL,
-              'Demam tinggi dan flu, disarankan istirahat 2 hari oleh dokter klinik.',
-              'approved',
-              ${hrd.id},
-              NOW() - INTERVAL '9 days',
-              'Semoga lekas sembuh, surat dokter sudah diterima.'
-            )
-        `;
-      }
     }
 
-    // Seed initial welcome announcement if table is empty
     const annRows = await sql`SELECT COUNT(*)::int AS total FROM announcements`;
     const totalAnn = (annRows[0] as { total: number })?.total ?? 0;
     if (totalAnn === 0) {
@@ -276,8 +259,8 @@ export async function ensureDatabaseInitialized(): Promise<void> {
       await sql`
         INSERT INTO announcements (title, content, category, is_pinned, created_by)
         VALUES (
-          'Selamat Datang di Portal HRD Online',
-          'Seluruh absensi harian, pengajuan cuti, sakit, izin, lembur, dan koreksi absensi kini dapat dilakukan melalui portal ini. Pastikan GPS dan kamera aktif saat melakukan absen masuk/pulang.',
+          'Welcome to the Online HR Portal',
+          'Daily attendance, leave requests, sick leave, permissions, overtime, attendance corrections, and monthly payslips are now available directly in this portal.',
           'penting',
           TRUE,
           ${hrdUserId}

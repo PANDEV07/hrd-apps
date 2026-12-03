@@ -16,7 +16,7 @@ export async function GET() {
     return NextResponse.json({ settings: rows[0] ?? null });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal memuat pengaturan." },
+      { error: err instanceof Error ? err.message : "Failed to load settings." },
       { status: 500 }
     );
   }
@@ -30,14 +30,14 @@ export async function PATCH(request: Request) {
     }
     if (user.role !== "hrd") {
       return NextResponse.json(
-        { error: "Hanya Admin HRD yang dapat mengubah pengaturan kantor." },
+        { error: "Only HR Admins can update company settings." },
         { status: 403 }
       );
     }
 
     const body = await request.json();
-    const companyName = String(body.company_name || "PT Nusantara Digital Sejahtera").trim();
-    const officeName = String(body.office_name || "Kantor Pusat Jakarta").trim();
+    const companyName = String(body.company_name || "NusantaraHR").trim();
+    const officeName = String(body.office_name || "Head Office").trim();
     const officeLat = Number(body.office_lat);
     const officeLng = Number(body.office_lng);
     const officeRadiusM = Math.max(50, Math.min(50000, Number(body.office_radius_m) || 250));
@@ -47,7 +47,7 @@ export async function PATCH(request: Request) {
 
     if (!Number.isFinite(officeLat) || !Number.isFinite(officeLng)) {
       return NextResponse.json(
-        { error: "Koordinat latitude dan longitude kantor tidak valid." },
+        { error: "Invalid office latitude or longitude coordinates." },
         { status: 400 }
       );
     }
@@ -72,13 +72,13 @@ export async function PATCH(request: Request) {
     `;
 
     return NextResponse.json({
-      message: "Pengaturan kantor dan jam kerja berhasil diperbarui.",
+      message: "Office location and working hours updated successfully.",
       settings: updated[0],
     });
   } catch (err) {
     console.error("PATCH /api/settings error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal menyimpan pengaturan." },
+      { error: err instanceof Error ? err.message : "Failed to save settings." },
       { status: 500 }
     );
   }

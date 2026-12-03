@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
+  Banknote,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -31,6 +32,7 @@ import type {
   HrRequestRecord,
   UserProfile,
 } from "@/lib/types";
+import { WORK_MODE_LABELS } from "@/lib/types";
 import {
   formatDateID,
   formatTimeWIB,
@@ -42,6 +44,7 @@ import {
   RequestStatusBadge,
   RequestTypeBadge,
 } from "./StatusBadge";
+import { HrdPayrollTab } from "./HrdPayrollTab";
 
 interface HrdAdminSectionProps {
   currentUserId: number;
@@ -55,7 +58,7 @@ export function HrdAdminSection({
   onUpdated,
 }: HrdAdminSectionProps) {
   const [activeTab, setActiveTab] = useState<
-    "approvals" | "attendance" | "employees" | "announcements"
+    "approvals" | "attendance" | "payroll" | "employees" | "announcements"
   >("approvals");
 
   // Approvals state
@@ -86,6 +89,10 @@ export function HrdAdminSection({
     department: "",
     position: "",
     annual_leave_quota: 12,
+    base_salary: 5000000,
+    allowance: 500000,
+    overtime_rate_per_hour: 35000,
+    late_penalty_per_day: 25000,
   });
   const [editingEmp, setEditingEmp] = useState<UserProfile | null>(null);
   const [editEmpForm, setEditEmpForm] = useState({
@@ -97,6 +104,10 @@ export function HrdAdminSection({
     position: "",
     annual_leave_quota: 12,
     annual_leave_used: 0,
+    base_salary: 5000000,
+    allowance: 500000,
+    overtime_rate_per_hour: 35000,
+    late_penalty_per_day: 25000,
   });
   const [resetPwEmp, setResetPwEmp] = useState<UserProfile | null>(null);
   const [resetPwValue, setResetPwValue] = useState("");
@@ -118,8 +129,8 @@ export function HrdAdminSection({
 
   // Settings form
   const [settingsForm, setSettingsForm] = useState({
-    company_name: settings?.company_name || "PT Nusantara Digital Sejahtera",
-    office_name: settings?.office_name || "Kantor Pusat Jakarta",
+    company_name: settings?.company_name || "NusantaraHR",
+    office_name: settings?.office_name || "Head Office",
     office_lat: String(settings?.office_lat ?? -6.175392),
     office_lng: String(settings?.office_lng ?? 106.827153),
     office_radius_m: String(settings?.office_radius_m ?? 250),
@@ -235,7 +246,7 @@ export function HrdAdminSection({
       if (!res.ok) {
         setFeedback({
           type: "error",
-          text: data.error || "Gagal memproses pengajuan.",
+          text: data.error || "Failed to process request.",
         });
         return;
       }
@@ -261,7 +272,7 @@ export function HrdAdminSection({
     if (!res.ok) {
       setFeedback({
         type: "error",
-        text: data.error || "Gagal menambah karyawan.",
+        text: data.error || "Failed to add employee.",
       });
       return;
     }
@@ -276,6 +287,10 @@ export function HrdAdminSection({
       department: "",
       position: "",
       annual_leave_quota: 12,
+      base_salary: 5000000,
+      allowance: 500000,
+      overtime_rate_per_hour: 35000,
+      late_penalty_per_day: 25000,
     });
     await loadEmployees();
     onUpdated();
@@ -292,6 +307,10 @@ export function HrdAdminSection({
       position: emp.position,
       annual_leave_quota: emp.annual_leave_quota,
       annual_leave_used: emp.annual_leave_used,
+      base_salary: emp.base_salary ?? 5000000,
+      allowance: emp.allowance ?? 500000,
+      overtime_rate_per_hour: emp.overtime_rate_per_hour ?? 35000,
+      late_penalty_per_day: emp.late_penalty_per_day ?? 25000,
     });
   }
 
@@ -308,7 +327,7 @@ export function HrdAdminSection({
     if (!res.ok) {
       setFeedback({
         type: "error",
-        text: data.error || "Gagal memperbarui karyawan.",
+        text: data.error || "Failed to update employee.",
       });
       return;
     }
@@ -332,7 +351,7 @@ export function HrdAdminSection({
     if (!res.ok) {
       setFeedback({
         type: "error",
-        text: data.error || "Gagal mengubah status karyawan.",
+        text: data.error || "Failed to update employee status.",
       });
       return;
     }
@@ -357,13 +376,13 @@ export function HrdAdminSection({
     if (!res.ok) {
       setFeedback({
         type: "error",
-        text: data.error || "Gagal mereset password.",
+        text: data.error || "Failed to reset password.",
       });
       return;
     }
     setFeedback({
       type: "success",
-      text: `Password ${resetPwEmp.name} berhasil direset.`,
+      text: `Password for ${resetPwEmp.name} has been reset.`,
     });
     setResetPwEmp(null);
     setResetPwValue("");
@@ -381,7 +400,7 @@ export function HrdAdminSection({
     if (!res.ok) {
       setFeedback({
         type: "error",
-        text: data.error || "Gagal membuat pengumuman.",
+        text: data.error || "Failed to create announcement.",
       });
       return;
     }
@@ -406,7 +425,7 @@ export function HrdAdminSection({
   async function handleDeleteAnnouncement(id: number) {
     const res = await fetch(`/api/announcements/${id}`, { method: "DELETE" });
     if (res.ok) {
-      setFeedback({ type: "success", text: "Pengumuman berhasil dihapus." });
+      setFeedback({ type: "success", text: "Announcement deleted successfully." });
       await loadAnnouncements();
       onUpdated();
     }
@@ -433,7 +452,7 @@ export function HrdAdminSection({
     if (!res.ok) {
       setFeedback({
         type: "error",
-        text: data.error || "Gagal menyimpan pengaturan.",
+        text: data.error || "Failed to save settings.",
       });
       return;
     }
@@ -454,23 +473,23 @@ export function HrdAdminSection({
 
   function exportAttendanceCsv() {
     const header = [
-      "Tanggal",
-      "NIP",
-      "Nama",
-      "Departemen",
+      "Date",
+      "Employee ID",
+      "Name",
+      "Department",
       "Mode",
-      "Jam Masuk",
-      "Status Masuk",
-      "Jarak Masuk (m)",
-      "Jam Pulang",
-      "Status Pulang",
+      "Clock In",
+      "In Status",
+      "Distance (m)",
+      "Clock Out",
+      "Out Status",
     ];
     const rows = attendanceList.map((r) => [
       r.work_date,
       r.employee_code || "",
       `"${(r.employee_name || "").replaceAll('"', '""')}"`,
       `"${(r.department || "").replaceAll('"', '""')}"`,
-      r.work_mode,
+      WORK_MODE_LABELS[r.work_mode] || r.work_mode,
       formatTimeWIB(r.clock_in_at),
       r.clock_in_status || "-",
       r.clock_in_distance_m ?? "-",
@@ -482,7 +501,7 @@ export function HrdAdminSection({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `rekap-absensi-${month}.csv`;
+    a.download = `attendance-recap-${month}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -504,7 +523,7 @@ export function HrdAdminSection({
           }`}
         >
           <ClipboardCheck className="w-4 h-4" />
-          Persetujuan Pengajuan
+          Approvals
         </button>
         <button
           type="button"
@@ -519,7 +538,22 @@ export function HrdAdminSection({
           }`}
         >
           <MapPin className="w-4 h-4" />
-          Rekap Absensi
+          Attendance Recap
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("payroll");
+            setFeedback(null);
+          }}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+            activeTab === "payroll"
+              ? "bg-indigo-600 text-white shadow-sm"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <Banknote className="w-4 h-4" />
+          Payroll &amp; Payslips
         </button>
         <button
           type="button"
@@ -534,7 +568,7 @@ export function HrdAdminSection({
           }`}
         >
           <Users className="w-4 h-4" />
-          Karyawan &amp; Kantor
+          Employees &amp; Office
         </button>
         <button
           type="button"
@@ -549,7 +583,7 @@ export function HrdAdminSection({
           }`}
         >
           <Megaphone className="w-4 h-4" />
-          Pengumuman
+          Announcements
         </button>
       </div>
 
@@ -576,10 +610,10 @@ export function HrdAdminSection({
           <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Daftar Pengajuan Leave, Lembur &amp; Koreksi Absensi
+                Employee Leave, Overtime &amp; Correction Requests
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Tinjau alasan &amp; lampiran karyawan, lalu setujui atau tolak.
+                Review reasons &amp; attachments, then approve or reject.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -588,25 +622,23 @@ export function HrdAdminSection({
                 onChange={(e) => setTypeFilter(e.target.value)}
                 className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white"
               >
-                <option value="all">Semua Jenis</option>
-                <option value="cuti">Cuti</option>
-                <option value="sakit">Sakit</option>
-                <option value="izin_pulang_cepat">Izin Pulang Cepat</option>
-                <option value="izin_datang_terlambat">
-                  Izin Datang Terlambat
-                </option>
-                <option value="lembur">Lembur (Overtime)</option>
-                <option value="koreksi_absensi">Koreksi Absensi</option>
+                <option value="all">All Types</option>
+                <option value="cuti">Leave Request</option>
+                <option value="sakit">Sick Leave</option>
+                <option value="izin_pulang_cepat">Early Leave</option>
+                <option value="izin_datang_terlambat">Late Arrival</option>
+                <option value="lembur">Overtime</option>
+                <option value="koreksi_absensi">Attendance Correction</option>
               </select>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white"
               >
-                <option value="all">Semua Status</option>
-                <option value="pending">Menunggu</option>
-                <option value="approved">Disetujui</option>
-                <option value="rejected">Ditolak</option>
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
               </select>
             </div>
           </div>
@@ -615,12 +647,12 @@ export function HrdAdminSection({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
-                  <th className="py-3 px-5">Karyawan</th>
-                  <th className="py-3 px-4">Pengajuan</th>
-                  <th className="py-3 px-4">Tanggal / Jam</th>
-                  <th className="py-3 px-4">Alasan</th>
+                  <th className="py-3 px-5">Employee</th>
+                  <th className="py-3 px-4">Request</th>
+                  <th className="py-3 px-4">Date / Time</th>
+                  <th className="py-3 px-4">Reason</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Aksi</th>
+                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
@@ -630,7 +662,7 @@ export function HrdAdminSection({
                       colSpan={6}
                       className="py-10 text-center text-slate-400"
                     >
-                      Memuat daftar pengajuan...
+                      Loading requests...
                     </td>
                   </tr>
                 ) : requests.length === 0 ? (
@@ -639,7 +671,7 @@ export function HrdAdminSection({
                       colSpan={6}
                       className="py-10 text-center text-slate-400"
                     >
-                      Tidak ada pengajuan sesuai filter.
+                      No requests match the selected filters.
                     </td>
                   </tr>
                 ) : (
@@ -673,12 +705,12 @@ export function HrdAdminSection({
                         </p>
                         <p className="text-slate-500 mt-0.5">
                           {req.request_type === "lembur"
-                            ? `${req.requested_time} – ${req.end_time} WIB (${req.duration_hours ?? 0} jam)`
+                            ? `${req.requested_time} – ${req.end_time} WIB (${req.duration_hours ?? 0} hrs)`
                             : req.request_type === "koreksi_absensi"
-                              ? `${req.requested_time ? `Masuk ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Pulang ${req.end_time}` : ""} WIB`
+                              ? `${req.requested_time ? `In ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Out ${req.end_time}` : ""} WIB`
                               : req.requested_time
-                                ? `Pukul ${req.requested_time} WIB`
-                                : `${req.total_days} hari`}
+                                ? `At ${req.requested_time} WIB`
+                                : `${req.total_days} day(s)`}
                         </p>
                       </td>
                       <td className="py-3.5 px-4 max-w-xs">
@@ -688,7 +720,7 @@ export function HrdAdminSection({
                         {req.attachment_name && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 mt-1">
                             <FileText className="w-3 h-3" />
-                            Ada lampiran
+                            Has attachment
                           </span>
                         )}
                       </td>
@@ -709,7 +741,7 @@ export function HrdAdminSection({
                           }`}
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          {req.status === "pending" ? "Tinjau" : "Detail"}
+                          {req.status === "pending" ? "Review" : "Details"}
                         </button>
                       </td>
                     </tr>
@@ -727,10 +759,11 @@ export function HrdAdminSection({
           <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Rekap Absensi Seluruh Karyawan
+                Company Attendance Recap
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Pantau jam kehadiran, jarak lokasi GPS, serta bukti foto selfie.
+                Monitor employee clock-in/out times, GPS distance, and selfie
+                photos.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -747,7 +780,7 @@ export function HrdAdminSection({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-bold cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Ekspor CSV
+                Export CSV
               </button>
             </div>
           </div>
@@ -756,13 +789,13 @@ export function HrdAdminSection({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
-                  <th className="py-3 px-5">Tanggal</th>
-                  <th className="py-3 px-4">Karyawan</th>
+                  <th className="py-3 px-5">Date</th>
+                  <th className="py-3 px-4">Employee</th>
                   <th className="py-3 px-4">Mode</th>
-                  <th className="py-3 px-4">Masuk</th>
-                  <th className="py-3 px-4">Jarak GPS</th>
-                  <th className="py-3 px-4">Pulang</th>
-                  <th className="py-3 px-4 text-right">Foto &amp; Lokasi</th>
+                  <th className="py-3 px-4">Clock In</th>
+                  <th className="py-3 px-4">GPS Dist.</th>
+                  <th className="py-3 px-4">Clock Out</th>
+                  <th className="py-3 px-4 text-right">Photo &amp; GPS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
@@ -772,7 +805,7 @@ export function HrdAdminSection({
                       colSpan={7}
                       className="py-10 text-center text-slate-400"
                     >
-                      Memuat rekap absensi...
+                      Loading attendance recap...
                     </td>
                   </tr>
                 ) : attendanceList.length === 0 ? (
@@ -781,7 +814,7 @@ export function HrdAdminSection({
                       colSpan={7}
                       className="py-10 text-center text-slate-400"
                     >
-                      Belum ada data absensi di bulan ini.
+                      No attendance records for this month.
                     </td>
                   </tr>
                 ) : (
@@ -803,7 +836,7 @@ export function HrdAdminSection({
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700">
-                          {rec.work_mode}
+                          {WORK_MODE_LABELS[rec.work_mode] || rec.work_mode}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -819,7 +852,7 @@ export function HrdAdminSection({
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-600">
                         {rec.clock_in_distance_m !== null
-                          ? `${rec.clock_in_distance_m.toLocaleString("id-ID")} m`
+                          ? `${rec.clock_in_distance_m.toLocaleString("en-US")} m`
                           : "-"}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -840,7 +873,7 @@ export function HrdAdminSection({
                           className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1.5 rounded-lg cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          Bukti
+                          Proof
                         </button>
                       </td>
                     </tr>
@@ -852,6 +885,11 @@ export function HrdAdminSection({
         </div>
       )}
 
+      {/* TAB 2B: PAYROLL & PAYSLIPS */}
+      {activeTab === "payroll" && (
+        <HrdPayrollTab settings={settings} onFeedback={setFeedback} />
+      )}
+
       {/* TAB 3: EMPLOYEES & COMPANY SETTINGS */}
       {activeTab === "employees" && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
@@ -860,11 +898,11 @@ export function HrdAdminSection({
             <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Manajemen Karyawan &amp; Kuota Cuti
+                  Employee Directory &amp; Leave Quota
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tambah, edit profil, reset password, atau nonaktifkan akun
-                  karyawan.
+                  Add, edit profiles/salaries, reset passwords, or deactivate
+                  accounts.
                 </p>
               </div>
               <button
@@ -873,7 +911,7 @@ export function HrdAdminSection({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                Tambah Karyawan
+                Add Employee
               </button>
             </div>
 
@@ -883,12 +921,12 @@ export function HrdAdminSection({
                 className="p-5 bg-indigo-50/50 border-b border-indigo-100 space-y-3"
               >
                 <p className="text-xs font-bold text-indigo-900">
-                  Form Tambah Akun Karyawan Baru
+                  Add New Employee Account
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     required
-                    placeholder="NIP (cth: EMP-004)"
+                    placeholder="Employee ID (e.g. EMP-004)"
                     value={empForm.employee_code}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, employee_code: e.target.value })
@@ -897,7 +935,7 @@ export function HrdAdminSection({
                   />
                   <input
                     required
-                    placeholder="Nama Lengkap"
+                    placeholder="Full Name"
                     value={empForm.name}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, name: e.target.value })
@@ -907,7 +945,7 @@ export function HrdAdminSection({
                   <input
                     required
                     type="email"
-                    placeholder="Email Perusahaan"
+                    placeholder="Work Email"
                     value={empForm.email}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, email: e.target.value })
@@ -918,7 +956,7 @@ export function HrdAdminSection({
                     required
                     type="password"
                     minLength={6}
-                    placeholder="Password (min. 6 karakter)"
+                    placeholder="Password (min. 6 chars)"
                     value={empForm.password}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, password: e.target.value })
@@ -927,7 +965,7 @@ export function HrdAdminSection({
                   />
                   <input
                     required
-                    placeholder="Departemen (cth: Operasional)"
+                    placeholder="Department (e.g. Operations)"
                     value={empForm.department}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, department: e.target.value })
@@ -936,7 +974,7 @@ export function HrdAdminSection({
                   />
                   <input
                     required
-                    placeholder="Jabatan (cth: Front Office)"
+                    placeholder="Job Title (e.g. Front Office)"
                     value={empForm.position}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, position: e.target.value })
@@ -950,19 +988,45 @@ export function HrdAdminSection({
                     }
                     className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
                   >
-                    <option value="employee">Role: Karyawan</option>
-                    <option value="hrd">Role: Admin HRD</option>
+                    <option value="employee">Role: Employee</option>
+                    <option value="hrd">Role: HR Admin</option>
                   </select>
                   <input
                     type="number"
                     min={0}
                     max={60}
-                    placeholder="Kuota Cuti Tahunan"
+                    placeholder="Annual Leave Quota"
                     value={empForm.annual_leave_quota}
                     onChange={(e) =>
                       setEmpForm({
                         ...empForm,
                         annual_leave_quota: Number(e.target.value),
+                      })
+                    }
+                    className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Base Salary (IDR)"
+                    value={empForm.base_salary}
+                    onChange={(e) =>
+                      setEmpForm({
+                        ...empForm,
+                        base_salary: Number(e.target.value),
+                      })
+                    }
+                    className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Fixed Allowance (IDR)"
+                    value={empForm.allowance}
+                    onChange={(e) =>
+                      setEmpForm({
+                        ...empForm,
+                        allowance: Number(e.target.value),
                       })
                     }
                     className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
@@ -974,13 +1038,13 @@ export function HrdAdminSection({
                     onClick={() => setShowAddEmp(false)}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
                   >
-                    Batal
+                    Cancel
                   </button>
                   <button
                     type="submit"
                     className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer"
                   >
-                    Simpan Karyawan
+                    Save Employee
                   </button>
                 </div>
               </form>
@@ -990,11 +1054,11 @@ export function HrdAdminSection({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
-                    <th className="py-3 px-4">Karyawan</th>
-                    <th className="py-3 px-3">Jabatan</th>
+                    <th className="py-3 px-4">Employee</th>
+                    <th className="py-3 px-3">Position</th>
                     <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3">Sisa Cuti</th>
-                    <th className="py-3 px-4 text-right">Aksi</th>
+                    <th className="py-3 px-3">Leave Left</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
@@ -1004,7 +1068,7 @@ export function HrdAdminSection({
                         colSpan={5}
                         className="py-8 text-center text-slate-400"
                       >
-                        Memuat data karyawan...
+                        Loading employees...
                       </td>
                     </tr>
                   ) : (
@@ -1022,7 +1086,7 @@ export function HrdAdminSection({
                             </p>
                             {emp.role === "hrd" && (
                               <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
-                                HRD
+                                HR
                               </span>
                             )}
                           </div>
@@ -1044,7 +1108,7 @@ export function HrdAdminSection({
                                 : "bg-rose-50 text-rose-700"
                             }`}
                           >
-                            {emp.is_active ? "Aktif" : "Nonaktif"}
+                            {emp.is_active ? "Active" : "Inactive"}
                           </span>
                         </td>
                         <td className="py-3 px-3 text-xs font-bold text-slate-800 whitespace-nowrap">
@@ -1052,13 +1116,13 @@ export function HrdAdminSection({
                             0,
                             emp.annual_leave_quota - emp.annual_leave_used
                           )}{" "}
-                          / {emp.annual_leave_quota} hr
+                          / {emp.annual_leave_quota} d
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              title="Edit Karyawan"
+                              title="Edit Employee"
                               onClick={() => openEditEmployee(emp)}
                               className="p-1.5 rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 cursor-pointer"
                             >
@@ -1080,8 +1144,8 @@ export function HrdAdminSection({
                                 type="button"
                                 title={
                                   emp.is_active
-                                    ? "Nonaktifkan Akun"
-                                    : "Aktifkan Kembali"
+                                    ? "Deactivate Account"
+                                    : "Reactivate Account"
                                 }
                                 onClick={() => handleToggleActive(emp)}
                                 className={`p-1.5 rounded-lg cursor-pointer ${
@@ -1111,10 +1175,10 @@ export function HrdAdminSection({
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Pengaturan Kantor &amp; GPS
+                  Office &amp; GPS Settings
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Titik lokasi kantor dan jam kerja standar
+                  Office geofence coordinates &amp; standard hours
                 </p>
               </div>
             </div>
@@ -1122,7 +1186,7 @@ export function HrdAdminSection({
             <form onSubmit={handleSaveSettings} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nama Perusahaan
+                  Company Name
                 </label>
                 <input
                   value={settingsForm.company_name}
@@ -1138,7 +1202,7 @@ export function HrdAdminSection({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nama Lokasi Kantor
+                  Office Location Name
                 </label>
                 <input
                   value={settingsForm.office_name}
@@ -1191,7 +1255,7 @@ export function HrdAdminSection({
                 className="w-full py-2 px-3 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <LocateFixed className="w-3.5 h-3.5" />
-                Gunakan Koordinat GPS Saya
+                Use My Current GPS Location
               </button>
 
               <div className="grid grid-cols-3 gap-2.5">
@@ -1213,7 +1277,7 @@ export function HrdAdminSection({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Masuk
+                    Start
                   </label>
                   <input
                     type="time"
@@ -1229,7 +1293,7 @@ export function HrdAdminSection({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Pulang
+                    End
                   </label>
                   <input
                     type="time"
@@ -1247,7 +1311,7 @@ export function HrdAdminSection({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Toleransi Keterlambatan (Menit)
+                  Late Grace Period (Minutes)
                 </label>
                 <input
                   type="number"
@@ -1268,7 +1332,7 @@ export function HrdAdminSection({
                 type="submit"
                 className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer"
               >
-                Simpan Pengaturan Kantor
+                Save Office Settings
               </button>
             </form>
           </div>
@@ -1285,10 +1349,10 @@ export function HrdAdminSection({
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Buat Pengumuman Baru
+                  Create Announcement
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Akan langsung tampil di halaman Beranda seluruh karyawan
+                  Published immediately on every employee&apos;s Dashboard
                 </p>
               </div>
             </div>
@@ -1296,13 +1360,13 @@ export function HrdAdminSection({
             <form onSubmit={handleCreateAnnouncement} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Judul Pengumuman
+                  Title
                 </label>
                 <input
                   required
                   minLength={3}
                   maxLength={180}
-                  placeholder="Contoh: Jadwal Libur & Cuti Bersama Akhir Tahun"
+                  placeholder="e.g. Public Holiday Schedule & Office Notice"
                   value={annForm.title}
                   onChange={(e) =>
                     setAnnForm({ ...annForm, title: e.target.value })
@@ -1313,7 +1377,7 @@ export function HrdAdminSection({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Kategori
+                  Category
                 </label>
                 <select
                   value={annForm.category}
@@ -1325,21 +1389,21 @@ export function HrdAdminSection({
                   }
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
                 >
-                  <option value="info">Informasi Umum</option>
-                  <option value="penting">Penting / Mendesak</option>
-                  <option value="acara">Agenda / Acara Perusahaan</option>
+                  <option value="info">General Information</option>
+                  <option value="penting">Important / Urgent</option>
+                  <option value="acara">Company Event</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Isi Pengumuman
+                  Announcement Content
                 </label>
                 <textarea
                   required
                   minLength={5}
                   rows={5}
-                  placeholder="Tulis informasi lengkap untuk karyawan..."
+                  placeholder="Write the full announcement details for employees..."
                   value={annForm.content}
                   onChange={(e) =>
                     setAnnForm({ ...annForm, content: e.target.value })
@@ -1357,14 +1421,14 @@ export function HrdAdminSection({
                   }
                   className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                 />
-                Sematkan di bagian paling atas Beranda (Pin)
+                Pin to the top of the Dashboard
               </label>
 
               <button
                 type="submit"
                 className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
               >
-                Publikasikan Pengumuman
+                Publish Announcement
               </button>
             </form>
           </div>
@@ -1372,20 +1436,20 @@ export function HrdAdminSection({
           <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">
-                Daftar Pengumuman Aktif
+                Active Announcements
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Sematkan pengumuman penting atau hapus pengumuman lama.
+                Pin important notices or remove outdated announcements.
               </p>
             </div>
             <div className="divide-y divide-slate-100">
               {loadingAnn ? (
                 <div className="p-8 text-center text-sm text-slate-400">
-                  Memuat pengumuman...
+                  Loading announcements...
                 </div>
               ) : announcements.length === 0 ? (
                 <div className="p-8 text-center text-sm text-slate-400">
-                  Belum ada pengumuman yang dipublikasikan.
+                  No announcements published yet.
                 </div>
               ) : (
                 announcements.map((ann) => (
@@ -1399,12 +1463,12 @@ export function HrdAdminSection({
                         {ann.is_pinned && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
                             <Pin className="w-3 h-3" />
-                            Disematkan
+                            Pinned
                           </span>
                         )}
                         <span className="text-[11px] text-slate-400">
                           {formatDateID(ann.created_at)} •{" "}
-                          {ann.author_name || "HRD"}
+                          {ann.author_name || "HR"}
                         </span>
                       </div>
                       <h4 className="font-bold text-slate-900 text-sm">
@@ -1417,7 +1481,7 @@ export function HrdAdminSection({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        title={ann.is_pinned ? "Lepas Semat" : "Sematkan"}
+                        title={ann.is_pinned ? "Unpin" : "Pin to top"}
                         onClick={() => handleTogglePin(ann)}
                         className={`p-2 rounded-lg cursor-pointer ${
                           ann.is_pinned
@@ -1429,7 +1493,7 @@ export function HrdAdminSection({
                       </button>
                       <button
                         type="button"
-                        title="Hapus Pengumuman"
+                        title="Delete Announcement"
                         onClick={() => handleDeleteAnnouncement(ann.id)}
                         className="p-2 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
                       >
@@ -1451,7 +1515,7 @@ export function HrdAdminSection({
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h4 className="font-bold text-slate-900">
-                  Tinjauan Pengajuan Karyawan
+                  Review Employee Request
                 </h4>
                 <p className="text-xs text-slate-500">
                   {reviewTarget.employee_name} ({reviewTarget.employee_code})
@@ -1478,7 +1542,7 @@ export function HrdAdminSection({
 
               <div className="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/70 text-xs">
                 <div>
-                  <p className="text-slate-500">Tanggal</p>
+                  <p className="text-slate-500">Date</p>
                   <p className="font-bold text-slate-900 mt-0.5">
                     {formatDateID(reviewTarget.start_date)}
                     {reviewTarget.end_date !== reviewTarget.start_date
@@ -1489,21 +1553,21 @@ export function HrdAdminSection({
                 <div>
                   <p className="text-slate-500">
                     {reviewTarget.request_type === "lembur"
-                      ? "Jam & Durasi Lembur"
+                      ? "Overtime Hours"
                       : reviewTarget.request_type === "koreksi_absensi"
-                        ? "Jam Koreksi"
+                        ? "Corrected Time"
                         : reviewTarget.requested_time
-                          ? "Jam Izin"
-                          : "Durasi"}
+                          ? "Permission Time"
+                          : "Duration"}
                   </p>
                   <p className="font-bold text-slate-900 mt-0.5">
                     {reviewTarget.request_type === "lembur"
-                      ? `${reviewTarget.requested_time} – ${reviewTarget.end_time} WIB (${reviewTarget.duration_hours ?? 0} jam)`
+                      ? `${reviewTarget.requested_time} – ${reviewTarget.end_time} WIB (${reviewTarget.duration_hours ?? 0} hrs)`
                       : reviewTarget.request_type === "koreksi_absensi"
-                        ? `${reviewTarget.requested_time ? `Masuk ${reviewTarget.requested_time}` : ""}${reviewTarget.requested_time && reviewTarget.end_time ? " • " : ""}${reviewTarget.end_time ? `Pulang ${reviewTarget.end_time}` : ""} WIB`
+                        ? `${reviewTarget.requested_time ? `In ${reviewTarget.requested_time}` : ""}${reviewTarget.requested_time && reviewTarget.end_time ? " • " : ""}${reviewTarget.end_time ? `Out ${reviewTarget.end_time}` : ""} WIB`
                         : reviewTarget.requested_time
                           ? `${reviewTarget.requested_time} WIB`
-                          : `${reviewTarget.total_days} Hari`}
+                          : `${reviewTarget.total_days} Day(s)`}
                   </p>
                 </div>
               </div>
@@ -1511,15 +1575,15 @@ export function HrdAdminSection({
               {reviewTarget.request_type === "koreksi_absensi" &&
                 reviewTarget.status === "pending" && (
                   <div className="rounded-xl bg-teal-50 border border-teal-200 p-3 text-xs text-teal-800">
-                    Menyetujui pengajuan ini akan otomatis memperbarui data
-                    kehadiran karyawan pada tanggal{" "}
+                    Approving this request will automatically update the
+                    employee&apos;s attendance record on{" "}
                     <strong>{formatDateID(reviewTarget.start_date)}</strong>.
                   </div>
                 )}
 
               <div>
                 <p className="text-xs font-bold text-slate-500 uppercase mb-1">
-                  Alasan Pemohon
+                  Requester Reason
                 </p>
                 <p className="text-sm text-slate-800 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 whitespace-pre-wrap">
                   {reviewTarget.reason}
@@ -1529,22 +1593,22 @@ export function HrdAdminSection({
               {reviewTarget.attachment_data && (
                 <div>
                   <p className="text-xs font-bold text-slate-500 uppercase mb-1.5">
-                    Lampiran ({reviewTarget.attachment_name})
+                    Attachment ({reviewTarget.attachment_name})
                   </p>
                   {reviewTarget.attachment_data.startsWith("data:image/") ? (
                     <img
                       src={reviewTarget.attachment_data}
-                      alt={reviewTarget.attachment_name || "Lampiran"}
+                      alt={reviewTarget.attachment_name || "Attachment"}
                       className="w-full max-h-64 object-contain rounded-xl border border-slate-200 bg-slate-50"
                     />
                   ) : (
                     <a
                       href={reviewTarget.attachment_data}
-                      download={reviewTarget.attachment_name || "lampiran"}
+                      download={reviewTarget.attachment_name || "attachment"}
                       className="inline-flex items-center gap-2 text-xs font-bold text-indigo-600 bg-indigo-50 px-3.5 py-2 rounded-xl hover:bg-indigo-100"
                     >
                       <Download className="w-4 h-4" />
-                      Unduh {reviewTarget.attachment_name}
+                      Download {reviewTarget.attachment_name}
                     </a>
                   )}
                 </div>
@@ -1552,14 +1616,14 @@ export function HrdAdminSection({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Catatan HRD (Opsional)
+                  HR Review Note (Optional)
                 </label>
                 <textarea
                   rows={2}
                   disabled={reviewTarget.status !== "pending"}
                   value={reviewNote}
                   onChange={(e) => setReviewNote(e.target.value)}
-                  placeholder="Tulis catatan persetujuan atau alasan penolakan..."
+                  placeholder="Add an approval comment or rejection reason..."
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm disabled:bg-slate-50"
                 />
               </div>
@@ -1573,7 +1637,7 @@ export function HrdAdminSection({
                     className="flex-1 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm border border-rose-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <XCircle className="w-4 h-4" />
-                    Tolak
+                    Reject
                   </button>
                   <button
                     type="button"
@@ -1582,7 +1646,7 @@ export function HrdAdminSection({
                     className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
-                    Setujui Pengajuan
+                    Approve Request
                   </button>
                 </div>
               )}
@@ -1594,10 +1658,10 @@ export function HrdAdminSection({
       {/* EDIT EMPLOYEE MODAL */}
       {editingEmp && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200">
+          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 max-h-[90vh] flex flex-col">
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <h4 className="font-bold text-slate-900">
-                Edit Data Karyawan — {editingEmp.name}
+                Edit Employee — {editingEmp.name}
               </h4>
               <button
                 type="button"
@@ -1607,11 +1671,14 @@ export function HrdAdminSection({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleUpdateEmployee} className="p-6 space-y-3.5">
+            <form
+              onSubmit={handleUpdateEmployee}
+              className="p-6 overflow-y-auto space-y-3.5"
+            >
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    NIP
+                    Employee ID
                   </label>
                   <input
                     required
@@ -1627,7 +1694,7 @@ export function HrdAdminSection({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nama Lengkap
+                    Full Name
                   </label>
                   <input
                     required
@@ -1640,7 +1707,7 @@ export function HrdAdminSection({
                 </div>
                 <div className="col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Email Perusahaan
+                    Work Email
                   </label>
                   <input
                     required
@@ -1654,7 +1721,7 @@ export function HrdAdminSection({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Departemen
+                    Department
                   </label>
                   <input
                     required
@@ -1670,7 +1737,7 @@ export function HrdAdminSection({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Jabatan
+                    Job Title
                   </label>
                   <input
                     required
@@ -1686,7 +1753,7 @@ export function HrdAdminSection({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Role Akses
+                    Access Role
                   </label>
                   <select
                     value={editEmpForm.role}
@@ -1696,14 +1763,14 @@ export function HrdAdminSection({
                     }
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white disabled:bg-slate-100"
                   >
-                    <option value="employee">Karyawan</option>
-                    <option value="hrd">Admin HRD</option>
+                    <option value="employee">Employee</option>
+                    <option value="hrd">HR Admin</option>
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Kuota Cuti
+                      Leave Quota
                     </label>
                     <input
                       type="number"
@@ -1721,7 +1788,7 @@ export function HrdAdminSection({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Terpakai
+                      Used
                     </label>
                     <input
                       type="number"
@@ -1738,6 +1805,74 @@ export function HrdAdminSection({
                     />
                   </div>
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Base Salary (IDR)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editEmpForm.base_salary}
+                    onChange={(e) =>
+                      setEditEmpForm({
+                        ...editEmpForm,
+                        base_salary: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Fixed Allowance (IDR)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editEmpForm.allowance}
+                    onChange={(e) =>
+                      setEditEmpForm({
+                        ...editEmpForm,
+                        allowance: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Overtime Rate / Hr (IDR)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editEmpForm.overtime_rate_per_hour}
+                    onChange={(e) =>
+                      setEditEmpForm({
+                        ...editEmpForm,
+                        overtime_rate_per_hour: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Late Penalty / Day (IDR)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editEmpForm.late_penalty_per_day}
+                    onChange={(e) =>
+                      setEditEmpForm({
+                        ...editEmpForm,
+                        late_penalty_per_day: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-3">
                 <button
@@ -1745,13 +1880,13 @@ export function HrdAdminSection({
                   onClick={() => setEditingEmp(null)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
-                  Batal
+                  Cancel
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
                 >
-                  Simpan Perubahan
+                  Save Changes
                 </button>
               </div>
             </form>
@@ -1765,7 +1900,7 @@ export function HrdAdminSection({
           <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <h4 className="font-bold text-slate-900">
-                Reset Password Karyawan
+                Reset Employee Password
               </h4>
               <button
                 type="button"
@@ -1777,7 +1912,7 @@ export function HrdAdminSection({
             </div>
             <form onSubmit={handleResetPassword} className="p-6 space-y-4">
               <p className="text-xs text-slate-600">
-                Masukkan password baru untuk{" "}
+                Enter a new password for{" "}
                 <strong>
                   {resetPwEmp.name} ({resetPwEmp.email})
                 </strong>
@@ -1785,7 +1920,7 @@ export function HrdAdminSection({
               </p>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Password Baru (min. 6 karakter)
+                  New Password (min. 6 characters)
                 </label>
                 <input
                   required
@@ -1803,7 +1938,7 @@ export function HrdAdminSection({
                   onClick={() => setResetPwEmp(null)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
-                  Batal
+                  Cancel
                 </button>
                 <button
                   type="submit"
@@ -1828,7 +1963,8 @@ export function HrdAdminSection({
                 </h4>
                 <p className="text-xs text-slate-500">
                   {previewAtt.employee_code} • {previewAtt.department} • Mode{" "}
-                  {previewAtt.work_mode}
+                  {WORK_MODE_LABELS[previewAtt.work_mode] ||
+                    previewAtt.work_mode}
                 </p>
               </div>
               <button
@@ -1842,17 +1978,17 @@ export function HrdAdminSection({
             <div className="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div className="space-y-2">
                 <p className="text-xs font-bold uppercase text-slate-500">
-                  Absen Masuk ({formatTimeWIB(previewAtt.clock_in_at)})
+                  Clock In ({formatTimeWIB(previewAtt.clock_in_at)})
                 </p>
                 {previewAtt.clock_in_photo ? (
                   <img
                     src={previewAtt.clock_in_photo}
-                    alt="Foto Masuk"
+                    alt="Clock-In Photo"
                     className="w-full aspect-[4/3] object-cover rounded-xl border border-slate-200"
                   />
                 ) : (
                   <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                    Tidak ada foto
+                    No photo
                   </div>
                 )}
                 <p className="text-xs text-slate-600">
@@ -1867,23 +2003,23 @@ export function HrdAdminSection({
                       className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
                     >
                       <MapPin className="w-3.5 h-3.5" />
-                      Lihat di Google Maps
+                      Open in Google Maps
                     </a>
                   )}
               </div>
               <div className="space-y-2">
                 <p className="text-xs font-bold uppercase text-slate-500">
-                  Absen Pulang ({formatTimeWIB(previewAtt.clock_out_at)})
+                  Clock Out ({formatTimeWIB(previewAtt.clock_out_at)})
                 </p>
                 {previewAtt.clock_out_photo ? (
                   <img
                     src={previewAtt.clock_out_photo}
-                    alt="Foto Pulang"
+                    alt="Clock-Out Photo"
                     className="w-full aspect-[4/3] object-cover rounded-xl border border-slate-200"
                   />
                 ) : (
                   <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                    Belum absen pulang
+                    Not clocked out yet
                   </div>
                 )}
                 <p className="text-xs text-slate-600">
@@ -1898,7 +2034,7 @@ export function HrdAdminSection({
                       className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
                     >
                       <MapPin className="w-3.5 h-3.5" />
-                      Lihat di Google Maps
+                      Open in Google Maps
                     </a>
                   )}
               </div>

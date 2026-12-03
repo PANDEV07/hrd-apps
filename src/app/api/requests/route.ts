@@ -82,7 +82,7 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("GET /api/requests error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal memuat pengajuan." },
+      { error: err instanceof Error ? err.message : "Failed to load requests." },
       { status: 500 }
     );
   }
@@ -123,14 +123,14 @@ export async function POST(request: Request) {
 
     if (!ALLOWED_TYPES.includes(requestType)) {
       return NextResponse.json(
-        { error: "Jenis pengajuan tidak valid." },
+        { error: "Invalid request type." },
         { status: 400 }
       );
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
       return NextResponse.json(
-        { error: "Tanggal wajib diisi dengan format valid." },
+        { error: "Please provide a valid date." },
         { status: 400 }
       );
     }
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
     const endDate = isSingleDayType ? startDate : endDateRaw;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate) {
       return NextResponse.json(
-        { error: "Tanggal selesai harus sama atau setelah tanggal mulai." },
+        { error: "End date must be on or after the start date." },
         { status: 400 }
       );
     }
@@ -158,8 +158,8 @@ export async function POST(request: Request) {
         {
           error:
             requestType === "izin_pulang_cepat"
-              ? "Jam rencana pulang cepat wajib diisi."
-              : "Perkiraan jam kedatangan wajib diisi.",
+              ? "Planned early departure time is required."
+              : "Estimated arrival time is required.",
         },
         { status: 400 }
       );
@@ -169,20 +169,19 @@ export async function POST(request: Request) {
     if (requestType === "lembur") {
       if (!requestedTime || !endTime) {
         return NextResponse.json(
-          { error: "Jam mulai dan jam selesai lembur wajib diisi." },
+          { error: "Overtime start time and end time are required." },
           { status: 400 }
         );
       }
       const startMin = timeToMinutes(requestedTime);
       let endMin = timeToMinutes(endTime);
       if (endMin <= startMin) {
-        // Support crossing midnight overtime
         endMin += 24 * 60;
       }
       durationHours = Math.round(((endMin - startMin) / 60) * 100) / 100;
       if (durationHours <= 0 || durationHours > 16) {
         return NextResponse.json(
-          { error: "Durasi lembur harus antara 0,5 hingga 16 jam." },
+          { error: "Overtime duration must be between 0.5 and 16 hours." },
           { status: 400 }
         );
       }
@@ -193,7 +192,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Isi minimal salah satu: Jam Masuk atau Jam Pulang yang ingin dikoreksi.",
+              "Please fill in at least one time: Clock-In or Clock-Out to correct.",
           },
           { status: 400 }
         );
@@ -202,14 +201,14 @@ export async function POST(request: Request) {
 
     if (reason.length < 5) {
       return NextResponse.json(
-        { error: "Alasan pengajuan minimal 5 karakter." },
+        { error: "Reason must be at least 5 characters." },
         { status: 400 }
       );
     }
 
     if (attachmentData && attachmentData.length > 2_800_000) {
       return NextResponse.json(
-        { error: "Ukuran lampiran maksimal 2 MB." },
+        { error: "Attachment size must not exceed 2 MB." },
         { status: 400 }
       );
     }
@@ -218,13 +217,17 @@ export async function POST(request: Request) {
       ? 1
       : calculateInclusiveDays(startDate, endDate);
 
-    // Validate annual leave quota if requesting Cuti Tahunan
-    if (requestType === "cuti" && (subCategory === "Cuti Tahunan" || !subCategory)) {
+    const isAnnualLeave =
+      subCategory === "Annual Leave" ||
+      subCategory === "Cuti Tahunan" ||
+      !subCategory;
+
+    if (requestType === "cuti" && isAnnualLeave) {
       const remaining = user.annual_leave_quota - user.annual_leave_used;
       if (totalDays > remaining) {
         return NextResponse.json(
           {
-            error: `Sisa kuota cuti tahunan Anda hanya ${Math.max(0, remaining)} hari, tidak cukup untuk pengajuan ${totalDays} hari.`,
+            error: `Your remaining annual leave balance is only ${Math.max(0, remaining)} day(s), which is insufficient for a ${totalDays}-day request.`,
           },
           { status: 400 }
         );
@@ -236,32 +239,14 @@ export async function POST(request: Request) {
 
     const inserted = await sql`
       INSERT INTO hr_requests (
-        user_id,
-        request_type,
-        sub_category,
-        start_date,
-        end_date,
-        total_days,
-        requested_time,
-        end_time,
-        duration_hours,
-        reason,
-        attachment_name,
-        attachment_data
+        user_id, request_type, sub_category, start_date, end_date,
+        total_days, requested_time, end_time, duration_hours,
+        reason, attachment_name, attachment_data
       )
       VALUES (
-        ${user.id},
-        ${requestType},
-        ${subCategory},
-        ${startDate}::date,
-        ${endDate}::date,
-        ${totalDays},
-        ${requestedTime},
-        ${endTime},
-        ${durationHours},
-        ${reason},
-        ${attachmentName},
-        ${attachmentData}
+        ${user.id}, ${requestType}, ${subCategory}, ${startDate}::date, ${endDate}::date,
+        ${totalDays}, ${requestedTime}, ${endTime}, ${durationHours},
+        ${reason}, ${attachmentName}, ${attachmentData}
       )
       RETURNING
         *,
@@ -271,7 +256,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        message: "Pengajuan berhasil dikirim dan menunggu persetujuan HRD.",
+        message: "Request submitted successfully and is pending HR approval.",
         request: inserted[0],
       },
       { status: 201 }
@@ -279,7 +264,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("POST /api/requests error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal menyimpan pengajuan." },
+      { error: err instanceof Error ? err.message : "Failed to submit request." },
       { status: 500 }
     );
   }

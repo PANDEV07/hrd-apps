@@ -15,7 +15,7 @@ export async function PATCH(
     }
     if (user.role !== "hrd") {
       return NextResponse.json(
-        { error: "Hanya Admin HRD yang dapat mengubah pengumuman." },
+        { error: "Only HR Admins can update announcements." },
         { status: 403 }
       );
     }
@@ -23,7 +23,7 @@ export async function PATCH(
     const { id } = await context.params;
     const annId = Number(id);
     if (!Number.isInteger(annId) || annId <= 0) {
-      return NextResponse.json({ error: "ID tidak valid." }, { status: 400 });
+      return NextResponse.json({ error: "Invalid ID." }, { status: 400 });
     }
 
     const body = await request.json();
@@ -41,21 +41,21 @@ export async function PATCH(
 
     if (updated.length === 0) {
       return NextResponse.json(
-        { error: "Pengumuman tidak ditemukan." },
+        { error: "Announcement not found." },
         { status: 404 }
       );
     }
 
     return NextResponse.json({
       message: isPinned
-        ? "Pengumuman disematkan di atas."
-        : "Semat pengumuman dilepas.",
+        ? "Announcement pinned to the top."
+        : "Announcement unpinned.",
       announcement: updated[0],
     });
   } catch (err) {
     console.error("PATCH /api/announcements/[id] error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal mengubah pengumuman." },
+      { error: err instanceof Error ? err.message : "Failed to update announcement." },
       { status: 500 }
     );
   }
@@ -72,7 +72,7 @@ export async function DELETE(
     }
     if (user.role !== "hrd") {
       return NextResponse.json(
-        { error: "Hanya Admin HRD yang dapat menghapus pengumuman." },
+        { error: "Only HR Admins can delete announcements." },
         { status: 403 }
       );
     }
@@ -80,18 +80,18 @@ export async function DELETE(
     const { id } = await context.params;
     const annId = Number(id);
     if (!Number.isInteger(annId) || annId <= 0) {
-      return NextResponse.json({ error: "ID tidak valid." }, { status: 400 });
+      return NextResponse.json({ error: "Invalid ID." }, { status: 400 });
     }
 
     await ensureDatabaseInitialized();
     const sql = getSql();
 
     await sql`DELETE FROM announcements WHERE id = ${annId}`;
-    return NextResponse.json({ message: "Pengumuman berhasil dihapus." });
+    return NextResponse.json({ message: "Announcement deleted successfully." });
   } catch (err) {
     console.error("DELETE /api/announcements/[id] error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal menghapus pengumuman." },
+      { error: err instanceof Error ? err.message : "Failed to delete announcement." },
       { status: 500 }
     );
   }

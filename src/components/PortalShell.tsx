@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
+  Banknote,
   Building2,
   Calendar,
   Camera,
@@ -25,6 +26,7 @@ import { LoginView } from "./LoginView";
 import { DashboardHome, type PortalTab } from "./DashboardHome";
 import { AttendanceSection } from "./AttendanceSection";
 import { RequestFormSection } from "./RequestFormSection";
+import { PayslipSection } from "./PayslipSection";
 import { HrdAdminSection } from "./HrdAdminSection";
 
 interface SessionData {
@@ -103,6 +105,9 @@ export function PortalShell() {
       setSelectedLeaveType(leaveType);
     }
     setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   async function handleLogout() {
@@ -117,7 +122,7 @@ export function PortalShell() {
     if (pwForm.new_password !== pwForm.confirm_password) {
       setPwFeedback({
         type: "error",
-        text: "Konfirmasi password baru tidak cocok.",
+        text: "New password confirmation does not match.",
       });
       return;
     }
@@ -135,13 +140,13 @@ export function PortalShell() {
       if (!res.ok) {
         setPwFeedback({
           type: "error",
-          text: data.error || "Gagal mengganti password.",
+          text: data.error || "Failed to update password.",
         });
         return;
       }
       setPwFeedback({
         type: "success",
-        text: data.message || "Password berhasil diperbarui.",
+        text: data.message || "Password updated successfully.",
       });
       setPwForm({
         current_password: "",
@@ -160,7 +165,7 @@ export function PortalShell() {
           <Building2 className="w-5 h-5" />
         </div>
         <p className="text-sm font-semibold text-slate-600">
-          Memuat Portal HRD...
+          Loading HR Portal...
         </p>
       </div>
     );
@@ -180,16 +185,39 @@ export function PortalShell() {
   const navItems: Array<{
     id: PortalTab;
     label: string;
+    shortLabel: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
     hrdOnly?: boolean;
   }> = [
-    { id: "dashboard", label: "Beranda", icon: LayoutDashboard },
-    { id: "attendance", label: "Absensi Online", icon: Camera },
-    { id: "leave", label: "Leave, Lembur & Koreksi", icon: Calendar },
+    {
+      id: "dashboard",
+      label: "Dashboard",
+      shortLabel: "Home",
+      icon: LayoutDashboard,
+    },
+    {
+      id: "attendance",
+      label: "Online Attendance",
+      shortLabel: "Clock In",
+      icon: Camera,
+    },
+    {
+      id: "leave",
+      label: "Leave, Overtime & Correction",
+      shortLabel: "Requests",
+      icon: Calendar,
+    },
+    {
+      id: "payslip",
+      label: "My Payslips",
+      shortLabel: "Payslip",
+      icon: Banknote,
+    },
     {
       id: "hrd",
-      label: "Panel Admin HRD",
+      label: "HR Admin Panel",
+      shortLabel: "HR Admin",
       icon: ShieldCheck,
       badge: session.summary?.hrd?.pendingRequests || 0,
       hrdOnly: true,
@@ -221,7 +249,7 @@ export function PortalShell() {
                 NusantaraHR
               </p>
               <p className="text-[11px] font-medium text-slate-500 truncate">
-                {session.settings?.company_name || "Portal HRD Perusahaan"}
+                {session.settings?.company_name || "Corporate HR Portal"}
               </p>
             </div>
           </div>
@@ -270,7 +298,7 @@ export function PortalShell() {
                 {user.name}
               </p>
               <p className="text-[11px] text-slate-500 truncate">
-                {user.role === "hrd" ? "Admin HRD" : user.position}
+                {user.role === "hrd" ? "HR Admin" : user.position}
               </p>
             </div>
           </div>
@@ -292,7 +320,7 @@ export function PortalShell() {
               className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Keluar
+              Sign Out
             </button>
           </div>
         </div>
@@ -323,6 +351,19 @@ export function PortalShell() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="p-4 border-b border-slate-100 flex items-center gap-3 bg-slate-50">
+              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                {initials}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900 truncate">
+                  {user.name}
+                </p>
+                <p className="text-[11px] text-slate-500 truncate">
+                  {user.employee_code} • {user.position}
+                </p>
+              </div>
+            </div>
             <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
               {visibleNavItems.map((item) => {
                 const Icon = item.icon;
@@ -335,7 +376,7 @@ export function PortalShell() {
                       handleNavigate(item.id);
                       setMobileOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold ${
+                    className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold ${
                       active
                         ? "bg-indigo-50 text-indigo-700"
                         : "text-slate-600 hover:bg-slate-100"
@@ -365,7 +406,7 @@ export function PortalShell() {
                 className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100"
               >
                 <KeyRound className="w-4 h-4" />
-                Ganti Password
+                Change Password
               </button>
               <button
                 type="button"
@@ -373,7 +414,7 @@ export function PortalShell() {
                 className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50"
               >
                 <LogOut className="w-4 h-4" />
-                Keluar ({user.name})
+                Sign Out ({user.name})
               </button>
             </div>
           </div>
@@ -383,25 +424,36 @@ export function PortalShell() {
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-72 flex flex-col min-w-0">
         {/* Top Mobile Bar */}
-        <header className="lg:hidden sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+        <header className="lg:hidden sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="p-2 rounded-xl text-slate-700 hover:bg-slate-100"
+              className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 active:scale-95"
+              aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="font-extrabold text-slate-900 text-sm">
-              NusantaraHR
-            </span>
+            <div className="min-w-0">
+              <p className="font-extrabold text-slate-900 text-sm leading-tight truncate">
+                {session.settings?.company_name || "NusantaraHR"}
+              </p>
+              <p className="text-[10px] text-slate-500 truncate">
+                {user.name} ({user.employee_code})
+              </p>
+            </div>
           </div>
-          <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">
-            {user.employee_code}
-          </span>
+          <button
+            type="button"
+            onClick={() => handleNavigate("attendance")}
+            className="text-xs font-bold text-white bg-indigo-600 active:bg-indigo-700 px-3 py-1.5 rounded-xl inline-flex items-center gap-1.5 shadow-xs"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            Clock In
+          </button>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
           {activeTab === "dashboard" && (
             <DashboardHome
               user={user}
@@ -429,6 +481,10 @@ export function PortalShell() {
             />
           )}
 
+          {activeTab === "payslip" && (
+            <PayslipSection user={user} settings={session.settings} />
+          )}
+
           {activeTab === "hrd" && user.role === "hrd" && (
             <HrdAdminSection
               currentUserId={user.id}
@@ -437,6 +493,51 @@ export function PortalShell() {
             />
           )}
         </main>
+
+        {/* Mobile Bottom Navigation Bar */}
+        <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] pb-[env(safe-area-inset-bottom)]">
+          <div
+            className="grid px-1 py-1.5"
+            style={{
+              gridTemplateColumns: `repeat(${visibleNavItems.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {visibleNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavigate(item.id)}
+                  className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl transition active:scale-95 ${
+                    active ? "text-indigo-600" : "text-slate-500"
+                  }`}
+                >
+                  <div
+                    className={`p-1.5 rounded-xl transition ${
+                      active ? "bg-indigo-50" : ""
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span
+                    className={`text-[10px] mt-0.5 leading-none ${
+                      active ? "font-extrabold" : "font-semibold"
+                    }`}
+                  >
+                    {item.shortLabel}
+                  </span>
+                  {item.badge && item.badge > 0 ? (
+                    <span className="absolute top-1 right-1/4 bg-amber-500 text-white text-[9px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </div>
 
       {/* Change Password Modal */}
@@ -446,7 +547,7 @@ export function PortalShell() {
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-indigo-600" />
-                <h4 className="font-bold text-slate-900">Ganti Password</h4>
+                <h4 className="font-bold text-slate-900">Change Password</h4>
               </div>
               <button
                 type="button"
@@ -476,7 +577,7 @@ export function PortalShell() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Password Saat Ini
+                  Current Password
                 </label>
                 <input
                   required
@@ -492,7 +593,7 @@ export function PortalShell() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Password Baru (min. 6 karakter)
+                  New Password (min. 6 characters)
                 </label>
                 <input
                   required
@@ -509,7 +610,7 @@ export function PortalShell() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Konfirmasi Password Baru
+                  Confirm New Password
                 </label>
                 <input
                   required
@@ -530,14 +631,14 @@ export function PortalShell() {
                   onClick={() => setShowChangePw(false)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
-                  Tutup
+                  Close
                 </button>
                 <button
                   type="submit"
                   disabled={pwSubmitting}
                   className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs font-bold cursor-pointer"
                 >
-                  {pwSubmitting ? "Menyimpan..." : "Simpan Password Baru"}
+                  {pwSubmitting ? "Saving..." : "Update Password"}
                 </button>
               </div>
             </form>

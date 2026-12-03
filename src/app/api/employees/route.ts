@@ -12,7 +12,7 @@ export async function GET() {
     }
     if (user.role !== "hrd") {
       return NextResponse.json(
-        { error: "Akses khusus Admin HRD." },
+        { error: "HR Admin access required." },
         { status: 403 }
       );
     }
@@ -21,26 +21,18 @@ export async function GET() {
     const sql = getSql();
     const employees = await sql`
       SELECT
-        id,
-        employee_code,
-        name,
-        email,
-        role,
-        department,
-        position,
-        annual_leave_quota,
-        annual_leave_used,
-        is_active,
-        created_at
+        id, employee_code, name, email, role, department, position,
+        annual_leave_quota, annual_leave_used, base_salary, allowance,
+        overtime_rate_per_hour, late_penalty_per_day, is_active, created_at
       FROM users
-      ORDER BY role DESC, name ASC
+      ORDER BY is_active DESC, role DESC, name ASC
     `;
 
     return NextResponse.json({ employees });
   } catch (err) {
     console.error("GET /api/employees error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal memuat data karyawan." },
+      { error: err instanceof Error ? err.message : "Failed to load employees." },
       { status: 500 }
     );
   }
@@ -54,7 +46,7 @@ export async function POST(request: Request) {
     }
     if (user.role !== "hrd") {
       return NextResponse.json(
-        { error: "Hanya Admin HRD yang dapat menambahkan karyawan." },
+        { error: "Only HR Admins can add employees." },
         { status: 403 }
       );
     }
@@ -71,13 +63,20 @@ export async function POST(request: Request) {
       0,
       Math.min(60, Number(body.annual_leave_quota ?? 12) || 12)
     );
+    const baseSalary = Math.max(0, Math.round(Number(body.base_salary ?? 5000000) || 0));
+    const allowance = Math.max(0, Math.round(Number(body.allowance ?? 500000) || 0));
+    const overtimeRate = Math.max(
+      0,
+      Math.round(Number(body.overtime_rate_per_hour ?? 35000) || 0)
+    );
+    const latePenalty = Math.max(
+      0,
+      Math.round(Number(body.late_penalty_per_day ?? 25000) || 0)
+    );
 
     if (!employeeCode || !name || !email || password.length < 6 || !department || !position) {
       return NextResponse.json(
-        {
-          error:
-            "Semua field wajib diisi dan password minimal 6 karakter.",
-        },
+        { error: "All required fields must be filled and password must be at least 6 characters." },
         { status: 400 }
       );
     }
@@ -88,27 +87,31 @@ export async function POST(request: Request) {
     const passwordHash = hashPassword(password);
     const inserted = await sql`
       INSERT INTO users (
-        employee_code, name, email, password_hash, role, department, position, annual_leave_quota
+        employee_code, name, email, password_hash, role, department, position,
+        annual_leave_quota, base_salary, allowance, overtime_rate_per_hour, late_penalty_per_day
       )
       VALUES (
-        ${employeeCode}, ${name}, ${email}, ${passwordHash}, ${role}, ${department}, ${position}, ${annualLeaveQuota}
+        ${employeeCode}, ${name}, ${email}, ${passwordHash}, ${role}, ${department}, ${position},
+        ${annualLeaveQuota}, ${baseSalary}, ${allowance}, ${overtimeRate}, ${latePenalty}
       )
       RETURNING
-        id, employee_code, name, email, role, department, position, annual_leave_quota, annual_leave_used, is_active, created_at
+        id, employee_code, name, email, role, department, position,
+        annual_leave_quota, annual_leave_used, base_salary, allowance,
+        overtime_rate_per_hour, late_penalty_per_day, is_active, created_at
     `;
 
     return NextResponse.json(
       {
-        message: `Akun karyawan ${name} berhasil dibuat.`,
+        message: `Employee account for ${name} created successfully.`,
         employee: inserted[0],
       },
       { status: 201 }
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Gagal menambahkan karyawan.";
+    const message = err instanceof Error ? err.message : "Failed to add employee.";
     if (message.includes("duplicate key") || message.includes("unique")) {
       return NextResponse.json(
-        { error: "NIP atau email sudah terdaftar." },
+        { error: "Employee ID or email is already registered." },
         { status: 409 }
       );
     }

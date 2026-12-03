@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   Camera,
   CheckCircle2,
   Clock,
@@ -11,11 +12,12 @@ import {
   LogOut,
   MapPin,
   RefreshCw,
+  SwitchCamera,
   Upload,
   X,
-  AlertCircle,
 } from "lucide-react";
 import type { AttendanceRecord, CompanySettings, WorkMode } from "@/lib/types";
+import { WORK_MODE_LABELS } from "@/lib/types";
 import {
   calculateDistanceMeters,
   formatDateID,
@@ -55,6 +57,7 @@ export function AttendanceSection({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
@@ -76,21 +79,20 @@ export function AttendanceSection({
   useEffect(() => {
     const updateClock = () => {
       const now = new Date();
-      const formatted = new Intl.DateTimeFormat("id-ID", {
+      const formatted = new Intl.DateTimeFormat("en-GB", {
         timeZone: "Asia/Jakarta",
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
         hour12: false,
       }).format(now);
-      setClockText(formatted.replaceAll(".", ":"));
+      setClockText(formatted);
     };
     updateClock();
     const timer = setInterval(updateClock, 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // Cleanup camera stream on unmount
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
@@ -103,11 +105,10 @@ export function AttendanceSection({
     return () => stopCamera();
   }, [stopCamera]);
 
-  // Fetch GPS Location
   const detectLocation = useCallback(() => {
     if (typeof window === "undefined" || !("geolocation" in navigator)) {
       setGpsStatus("error");
-      setGpsError("Browser Anda tidak mendukung deteksi lokasi GPS.");
+      setGpsError("Your browser does not support GPS geolocation.");
       return;
     }
     setGpsStatus("loading");
@@ -125,11 +126,11 @@ export function AttendanceSection({
         setGpsStatus("error");
         if (err.code === err.PERMISSION_DENIED) {
           setGpsError(
-            "Izin lokasi ditolak. Aktifkan izin lokasi di browser agar koordinat GPS tercatat."
+            "Location permission denied. Enable location access in your browser settings to record GPS coordinates."
           );
         } else {
           setGpsError(
-            "Gagal mendeteksi GPS. Pastikan GPS/Location perangkat aktif lalu klik Coba Lagi."
+            "Unable to detect GPS. Make sure device Location/GPS is enabled, then tap Refresh."
           );
         }
       },
@@ -141,7 +142,6 @@ export function AttendanceSection({
     detectLocation();
   }, [detectLocation]);
 
-  // Fetch Attendance History
   const loadHistory = useCallback(async (selectedMonth: string) => {
     setLoadingHistory(true);
     try {
@@ -161,20 +161,21 @@ export function AttendanceSection({
     loadHistory(month);
   }, [month, loadHistory]);
 
-  // Camera controls
-  async function startCamera() {
+  async function startCamera(targetFacing: "user" | "environment" = facingMode) {
+    stopCamera();
     setCameraError(null);
     setCapturedPhoto(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          facingMode: "user",
-          width: { ideal: 640 },
-          height: { ideal: 480 },
+          facingMode: { ideal: targetFacing },
+          width: { ideal: 720 },
+          height: { ideal: 960 },
         },
         audio: false,
       });
       streamRef.current = stream;
+      setFacingMode(targetFacing);
       setCameraActive(true);
       setTimeout(() => {
         if (videoRef.current) {
@@ -184,9 +185,14 @@ export function AttendanceSection({
       }, 60);
     } catch {
       setCameraError(
-        "Kamera tidak dapat diakses. Izinkan akses kamera di browser atau gunakan opsi unggah foto selfie."
+        "Unable to access camera. Allow camera permission in your browser or tap Phone Camera / Gallery."
       );
     }
+  }
+
+  function handleSwitchCamera() {
+    const nextFacing = facingMode === "user" ? "environment" : "user";
+    startCamera(nextFacing);
   }
 
   function captureSelfie() {
@@ -195,22 +201,24 @@ export function AttendanceSection({
     if (!video || !canvas) return;
     const targetWidth = 480;
     const ratio =
-      video.videoHeight > 0 ? video.videoHeight / video.videoWidth : 0.75;
+      video.videoHeight > 0 ? video.videoHeight / video.videoWidth : 1.25;
     const targetHeight = Math.round(targetWidth * ratio);
     canvas.width = targetWidth;
     canvas.height = targetHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Draw mirrored selfie
-    ctx.save();
-    ctx.scale(-1, 1);
-    ctx.drawImage(video, -targetWidth, 0, targetWidth, targetHeight);
-    ctx.restore();
+    if (facingMode === "user") {
+      ctx.save();
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, -targetWidth, 0, targetWidth, targetHeight);
+      ctx.restore();
+    } else {
+      ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+    }
 
-    // Subtle timestamp watermark
-    ctx.fillStyle = "rgba(15, 23, 42, 0.65)";
-    ctx.fillRect(0, targetHeight - 28, targetWidth, 28);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+    ctx.fillRect(0, targetHeight - 30, targetWidth, 30);
     ctx.fillStyle = "#ffffff";
     ctx.font = "600 12px sans-serif";
     const stamp = `${getJakartaDateString()} ${clockText} WIB${
@@ -223,12 +231,11 @@ export function AttendanceSection({
     stopCamera();
   }
 
-  // Fallback upload selfie image if device has no webcam
   function handleFallbackPhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setCameraError("File harus berupa gambar (JPG/PNG).");
+      setCameraError("File must be an image (JPG/PNG).");
       return;
     }
     const reader = new FileReader();
@@ -280,7 +287,7 @@ export function AttendanceSection({
     if (!capturedPhoto) {
       setFeedback({
         type: "error",
-        text: "Silakan ambil foto selfie kamera terlebih dahulu sebelum menekan tombol absen.",
+        text: "Please take a selfie photo first before confirming attendance.",
       });
       return;
     }
@@ -291,10 +298,10 @@ export function AttendanceSection({
       const addressLabel = coords
         ? `${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}${
             distanceToOffice !== null
-              ? ` (${distanceToOffice}m dari ${settings?.office_name || "kantor"})`
+              ? ` (${distanceToOffice}m from ${settings?.office_name || "office"})`
               : ""
           }`
-        : "GPS tidak tersedia";
+        : "GPS unavailable";
 
       const res = await fetch("/api/attendance", {
         method: "POST",
@@ -314,14 +321,14 @@ export function AttendanceSection({
       if (!res.ok) {
         setFeedback({
           type: "error",
-          text: data.error || "Gagal menyimpan data absensi.",
+          text: data.error || "Failed to record attendance.",
         });
         return;
       }
 
       setFeedback({
         type: "success",
-        text: data.message || "Absensi berhasil tercatat!",
+        text: data.message || "Attendance recorded successfully!",
       });
       setCapturedPhoto(null);
       setNote("");
@@ -330,7 +337,7 @@ export function AttendanceSection({
     } catch {
       setFeedback({
         type: "error",
-        text: "Terjadi kesalahan jaringan saat mengirim absensi.",
+        text: "Network error while submitting attendance.",
       });
     } finally {
       setSubmitting(false);
@@ -338,18 +345,57 @@ export function AttendanceSection({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top Clock & Action Card */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+    <div className="space-y-5 sm:space-y-6">
+      {/* Mobile Quick Status Bar */}
+      <div className="xl:hidden rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-700 text-white p-4 shadow-sm">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <p className="text-[11px] text-indigo-100 font-medium">
+              {formatFullDateID()}
+            </p>
+            <p className="font-mono text-2xl font-extrabold tracking-wider">
+              {clockText || "--:--:--"}{" "}
+              <span className="text-xs font-sans font-semibold text-indigo-200">
+                WIB
+              </span>
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-xl bg-white/15 text-[11px] font-bold">
+            {settings?.work_start_time || "08:00"} –{" "}
+            {settings?.work_end_time || "17:00"}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="bg-white/15 backdrop-blur-xs rounded-xl px-3 py-2">
+            <p className="text-[10px] uppercase tracking-wider text-indigo-100">
+              Clock In
+            </p>
+            <p className="text-sm font-extrabold">
+              {formatTimeWIB(todayAttendance?.clock_in_at)}
+            </p>
+          </div>
+          <div className="bg-white/15 backdrop-blur-xs rounded-xl px-3 py-2">
+            <p className="text-[10px] uppercase tracking-wider text-indigo-100">
+              Clock Out
+            </p>
+            <p className="text-sm font-extrabold">
+              {formatTimeWIB(todayAttendance?.clock_out_at)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Capture Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6">
         {/* Camera + GPS Capture Panel */}
-        <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-6">
+          <div className="hidden xl:flex items-center justify-between gap-3 mb-5">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Absensi Online (GPS &amp; Kamera)
+                Online Attendance (GPS &amp; Camera)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {formatFullDateID()} • Jam Kerja{" "}
+                {formatFullDateID()} • Working Hours{" "}
                 {settings?.work_start_time || "08:00"} –{" "}
                 {settings?.work_end_time || "17:00"} WIB
               </p>
@@ -365,7 +411,7 @@ export function AttendanceSection({
 
           {feedback && (
             <div
-              className={`mb-5 rounded-xl px-4 py-3 text-sm flex items-start gap-2.5 border ${
+              className={`mb-4 rounded-xl px-4 py-3 text-sm flex items-start gap-2.5 border ${
                 feedback.type === "success"
                   ? "bg-emerald-50 border-emerald-200 text-emerald-800"
                   : "bg-rose-50 border-rose-200 text-rose-700"
@@ -381,9 +427,9 @@ export function AttendanceSection({
           )}
 
           {/* GPS Status Banner */}
-          <div className="mb-5 rounded-xl bg-slate-50 border border-slate-200 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
+          <div className="mb-4 rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                     gpsStatus === "ready"
@@ -395,70 +441,70 @@ export function AttendanceSection({
                 >
                   <MapPin className="w-4 h-4" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-sm font-semibold text-slate-900">
-                      Lokasi GPS Anda
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <p className="text-xs sm:text-sm font-bold text-slate-900">
+                      GPS Location
                     </p>
                     {gpsStatus === "ready" && distanceToOffice !== null && (
                       <span
-                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                           isWithinOfficeRadius
                             ? "bg-emerald-100 text-emerald-700"
                             : "bg-amber-100 text-amber-800"
                         }`}
                       >
                         {isWithinOfficeRadius
-                          ? `Dalam Radius Kantor (${distanceToOffice} m)`
-                          : `Di Luar Radius (${distanceToOffice.toLocaleString("id-ID")} m dari kantor)`}
+                          ? `Within Office Area (${distanceToOffice} m)`
+                          : `${distanceToOffice.toLocaleString("en-US")} m from office`}
                       </span>
                     )}
                   </div>
                   {gpsStatus === "loading" && (
-                    <p className="text-xs text-slate-500 mt-1">
-                      Mendeteksi titik koordinat GPS perangkat...
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Detecting device GPS coordinates...
                     </p>
                   )}
                   {gpsStatus === "ready" && coords && (
-                    <p className="text-xs text-slate-600 font-mono mt-1">
-                      Lat: {coords.lat.toFixed(6)}, Lng: {coords.lng.toFixed(6)}
+                    <p className="text-[11px] text-slate-600 font-mono mt-0.5 truncate">
+                      {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
                       {coords.accuracy ? ` (±${coords.accuracy}m)` : ""}
                     </p>
                   )}
                   {gpsStatus === "error" && (
-                    <p className="text-xs text-rose-600 mt-1">{gpsError}</p>
+                    <p className="text-xs text-rose-600 mt-0.5">{gpsError}</p>
                   )}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={detectLocation}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 bg-white border border-slate-200 px-3 py-2 rounded-xl shrink-0 cursor-pointer active:scale-95 transition"
               >
                 <LocateFixed className="w-3.5 h-3.5" />
-                Perbarui
+                <span className="hidden sm:inline">Refresh</span>
               </button>
             </div>
           </div>
 
           {nextAction ? (
             <div className="space-y-4">
-              {/* Camera Viewport */}
-              <div className="rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 relative aspect-[4/3] max-h-80 w-full flex items-center justify-center">
+              {/* Mobile-Friendly Camera Viewport */}
+              <div className="rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 relative aspect-[3/4] sm:aspect-[4/3] max-h-[420px] sm:max-h-80 w-full flex items-center justify-center">
                 {capturedPhoto ? (
                   <>
                     <img
                       src={capturedPhoto}
-                      alt="Preview Foto Selfie Absensi"
+                      alt="Attendance Selfie Preview"
                       className="w-full h-full object-cover"
                     />
                     <button
                       type="button"
                       onClick={() => setCapturedPhoto(null)}
-                      className="absolute top-3 right-3 bg-slate-900/75 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                      className="absolute top-3 right-3 bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 cursor-pointer shadow-md"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      Ulangi Foto
+                      Retake Photo
                     </button>
                   </>
                 ) : cameraActive ? (
@@ -467,51 +513,63 @@ export function AttendanceSection({
                       ref={videoRef}
                       playsInline
                       muted
-                      className="w-full h-full object-cover -scale-x-100"
+                      autoPlay
+                      className={`w-full h-full object-cover ${
+                        facingMode === "user" ? "-scale-x-100" : ""
+                      }`}
                     />
-                    <div className="absolute bottom-4 inset-x-0 flex justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleSwitchCamera}
+                      title="Switch Front/Rear Camera"
+                      className="absolute top-3 right-3 bg-slate-900/75 text-white p-2.5 rounded-full shadow-md active:scale-95 transition cursor-pointer"
+                    >
+                      <SwitchCamera className="w-5 h-5" />
+                    </button>
+                    <div className="absolute bottom-4 inset-x-4 flex items-center justify-center gap-3">
                       <button
                         type="button"
                         onClick={captureSelfie}
-                        className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm px-5 py-2.5 rounded-full shadow-lg inline-flex items-center gap-2 cursor-pointer"
+                        className="flex-1 sm:flex-none min-h-[48px] bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-bold text-sm px-6 py-3 rounded-full shadow-xl inline-flex items-center justify-center gap-2 cursor-pointer transition"
                       >
-                        <Camera className="w-4 h-4" />
-                        Ambil Foto Selfie
+                        <Camera className="w-5 h-5" />
+                        Capture Photo
                       </button>
                       <button
                         type="button"
                         onClick={stopCamera}
-                        className="bg-slate-800/80 hover:bg-slate-800 text-white text-sm px-4 py-2.5 rounded-full cursor-pointer"
+                        className="min-h-[48px] bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-full cursor-pointer"
                       >
-                        Batal
+                        Cancel
                       </button>
                     </div>
                   </>
                 ) : (
-                  <div className="text-center p-6 text-slate-300">
-                    <div className="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center mx-auto mb-3">
-                      <Camera className="w-7 h-7 text-sky-300" />
+                  <div className="text-center p-6 text-slate-300 w-full">
+                    <div className="w-16 h-16 rounded-2xl bg-white/10 flex items-center justify-center mx-auto mb-3">
+                      <Camera className="w-8 h-8 text-sky-300" />
                     </div>
-                    <p className="text-sm font-semibold text-white">
-                      Verifikasi Foto Kamera
+                    <p className="text-base font-bold text-white">
+                      {nextAction === "clock_in"
+                        ? "Clock-In Selfie"
+                        : "Clock-Out Selfie"}
                     </p>
                     <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
-                      Ambil foto wajah secara langsung untuk membuktikan
-                      kehadiran{" "}
-                      {nextAction === "clock_in" ? "masuk" : "pulang"}.
+                      Take a live photo using your phone or laptop camera to
+                      verify your attendance.
                     </p>
-                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                    <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 max-w-xs mx-auto">
                       <button
                         type="button"
-                        onClick={startCamera}
-                        className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl inline-flex items-center gap-2 cursor-pointer"
+                        onClick={() => startCamera("user")}
+                        className="min-h-[46px] bg-indigo-600 hover:bg-indigo-500 active:scale-98 text-white text-sm font-bold px-5 py-3 rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer transition"
                       >
                         <Camera className="w-4 h-4" />
-                        Buka Kamera
+                        Open Live Camera
                       </button>
-                      <label className="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2.5 rounded-xl inline-flex items-center gap-2 cursor-pointer">
+                      <label className="min-h-[46px] bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-4 py-3 rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer transition">
                         <Upload className="w-4 h-4" />
-                        Unggah Foto
+                        Phone Camera / Gallery
                         <input
                           type="file"
                           accept="image/*"
@@ -527,17 +585,17 @@ export function AttendanceSection({
               </div>
 
               {cameraError && (
-                <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
                   {cameraError}
                 </p>
               )}
 
               {/* Work Mode & Note */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {nextAction === "clock_in" && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Mode Kerja Hari Ini
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Today&apos;s Work Mode
                     </label>
                     <div className="grid grid-cols-3 gap-2">
                       {(["WFO", "WFH", "Dinas"] as WorkMode[]).map((mode) => (
@@ -545,22 +603,24 @@ export function AttendanceSection({
                           key={mode}
                           type="button"
                           onClick={() => setWorkMode(mode)}
-                          className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                          className={`min-h-[44px] rounded-xl text-xs font-extrabold border transition cursor-pointer active:scale-95 ${
                             workMode === mode
                               ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
                               : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300"
                           }`}
                         >
-                          {mode}
+                          {WORK_MODE_LABELS[mode]}
                         </button>
                       ))}
                     </div>
                   </div>
                 )}
 
-                <div className={nextAction === "clock_out" ? "sm:col-span-2" : ""}>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Catatan Kehadiran (Opsional)
+                <div
+                  className={nextAction === "clock_out" ? "sm:col-span-2" : ""}
+                >
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Attendance Note (Optional)
                   </label>
                   <input
                     type="text"
@@ -568,10 +628,10 @@ export function AttendanceSection({
                     onChange={(e) => setNote(e.target.value)}
                     placeholder={
                       nextAction === "clock_in"
-                        ? "Contoh: Meeting klien pagi / WFH sesuai jadwal"
-                        : "Contoh: Laporan harian selesai"
+                        ? "e.g. Morning shift / client visit"
+                        : "e.g. Daily report submitted"
                     }
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </div>
@@ -580,7 +640,7 @@ export function AttendanceSection({
                 type="button"
                 disabled={submitting || !capturedPhoto}
                 onClick={handleSubmitAttendance}
-                className={`w-full py-3 px-4 rounded-xl font-bold text-sm text-white shadow-sm inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`w-full min-h-[52px] py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base text-white shadow-md inline-flex items-center justify-center gap-2 transition cursor-pointer active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed ${
                   nextAction === "clock_in"
                     ? "bg-emerald-600 hover:bg-emerald-700"
                     : "bg-indigo-600 hover:bg-indigo-700"
@@ -588,17 +648,13 @@ export function AttendanceSection({
               >
                 {nextAction === "clock_in" ? (
                   <>
-                    <LogIn className="w-4 h-4" />
-                    {submitting
-                      ? "Menyimpan Absen Masuk..."
-                      : "Konfirmasi Absen Masuk Sekarang"}
+                    <LogIn className="w-5 h-5" />
+                    {submitting ? "Saving Clock-In..." : "Confirm Clock In"}
                   </>
                 ) : (
                   <>
-                    <LogOut className="w-4 h-4" />
-                    {submitting
-                      ? "Menyimpan Absen Pulang..."
-                      : "Konfirmasi Absen Pulang Sekarang"}
+                    <LogOut className="w-5 h-5" />
+                    {submitting ? "Saving Clock-Out..." : "Confirm Clock Out"}
                   </>
                 )}
               </button>
@@ -607,27 +663,27 @@ export function AttendanceSection({
             <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-6 text-center">
               <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto mb-2" />
               <h3 className="text-base font-bold text-emerald-900">
-                Absensi Hari Ini Sudah Lengkap
+                Today&apos;s Attendance Is Complete
               </h3>
               <p className="text-xs text-emerald-700 mt-1">
-                Masuk: {formatTimeWIB(todayAttendance?.clock_in_at)} • Pulang:{" "}
-                {formatTimeWIB(todayAttendance?.clock_out_at)}
+                Clock In: {formatTimeWIB(todayAttendance?.clock_in_at)} • Clock
+                Out: {formatTimeWIB(todayAttendance?.clock_out_at)}
               </p>
             </div>
           )}
         </div>
 
-        {/* Right Today's Summary Panel */}
-        <div className="xl:col-span-5 space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+        {/* Desktop Right Summary Panel */}
+        <div className="xl:col-span-5 space-y-5">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
             <h3 className="text-base font-bold text-slate-900 mb-4">
-              Status Kehadiran Hari Ini
+              Attendance Summary &amp; Office Policy
             </h3>
-            <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div className="space-y-3.5">
+              <div className="hidden xl:block p-4 rounded-xl bg-slate-50 border border-slate-200/70">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-semibold text-slate-500">
-                    Absen Masuk
+                    Clock In
                   </span>
                   <AttendanceStatusBadge
                     status={todayAttendance?.clock_in_status}
@@ -647,10 +703,10 @@ export function AttendanceSection({
                 )}
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div className="hidden xl:block p-4 rounded-xl bg-slate-50 border border-slate-200/70">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-semibold text-slate-500">
-                    Absen Pulang
+                    Clock Out
                   </span>
                   <AttendanceStatusBadge
                     status={todayAttendance?.clock_out_status}
@@ -670,21 +726,21 @@ export function AttendanceSection({
                 )}
               </div>
 
-              <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-900 space-y-1">
-                <p className="font-bold">Ketentuan Jam Kerja Kantor:</p>
+              <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-900 space-y-1.5">
+                <p className="font-bold">Office Working Hours Policy:</p>
                 <p>
-                  • Jam masuk:{" "}
+                  • Start time:{" "}
                   <strong>{settings?.work_start_time || "08:00"} WIB</strong>{" "}
-                  (toleransi {settings?.late_tolerance_minutes ?? 15} menit)
+                  (grace period: {settings?.late_tolerance_minutes ?? 15} mins)
                 </p>
                 <p>
-                  • Jam pulang:{" "}
+                  • End time:{" "}
                   <strong>{settings?.work_end_time || "17:00"} WIB</strong>
                 </p>
                 <p>
-                  • Lokasi kantor:{" "}
-                  <strong>{settings?.office_name || "Kantor Pusat"}</strong>{" "}
-                  (radius {settings?.office_radius_m || 250} meter)
+                  • Office location:{" "}
+                  <strong>{settings?.office_name || "Head Office"}</strong>{" "}
+                  (radius {settings?.office_radius_m || 250} meters)
                 </p>
               </div>
             </div>
@@ -692,49 +748,116 @@ export function AttendanceSection({
         </div>
       </div>
 
-      {/* Monthly Attendance History Table */}
+      {/* Monthly Attendance History: Mobile Cards + Desktop Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-slate-900">
-              Riwayat Absensi Saya
+              My Attendance History
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Klik ikon mata untuk melihat foto selfie &amp; koordinat GPS
+              Tap details to inspect selfie photo &amp; GPS coordinates
             </p>
           </div>
           <input
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card View (< md) */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {loadingHistory ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              Loading attendance history...
+            </div>
+          ) : history.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              No attendance records for this month.
+            </div>
+          ) : (
+            history.map((rec) => (
+              <div
+                key={rec.id}
+                onClick={() => setPreviewRecord(rec)}
+                className="p-4 active:bg-slate-50 transition cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-slate-900">
+                      {formatDateID(rec.work_date)}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700">
+                      {WORK_MODE_LABELS[rec.work_mode] || rec.work_mode}
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold text-indigo-600 inline-flex items-center gap-1">
+                    <Eye className="w-3.5 h-3.5" />
+                    Proof
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                    <p className="text-[10px] text-slate-400 font-semibold uppercase">
+                      Clock In
+                    </p>
+                    <p className="font-mono font-bold text-slate-800 mt-0.5">
+                      {formatTimeWIB(rec.clock_in_at)}
+                    </p>
+                    <div className="mt-1">
+                      <AttendanceStatusBadge
+                        status={rec.clock_in_status}
+                        type="in"
+                      />
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                    <p className="text-[10px] text-slate-400 font-semibold uppercase">
+                      Clock Out
+                    </p>
+                    <p className="font-mono font-bold text-slate-800 mt-0.5">
+                      {formatTimeWIB(rec.clock_out_at)}
+                    </p>
+                    <div className="mt-1">
+                      <AttendanceStatusBadge
+                        status={rec.clock_out_status}
+                        type="out"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table View (md+) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
-                <th className="py-3 px-5">Tanggal</th>
+                <th className="py-3 px-5">Date</th>
                 <th className="py-3 px-4">Mode</th>
-                <th className="py-3 px-4">Jam Masuk</th>
-                <th className="py-3 px-4">Status Masuk</th>
-                <th className="py-3 px-4">Jam Pulang</th>
-                <th className="py-3 px-4">Status Pulang</th>
-                <th className="py-3 px-4 text-right">Bukti</th>
+                <th className="py-3 px-4">Clock In</th>
+                <th className="py-3 px-4">In Status</th>
+                <th className="py-3 px-4">Clock Out</th>
+                <th className="py-3 px-4">Out Status</th>
+                <th className="py-3 px-4 text-right">Proof</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {loadingHistory ? (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-slate-400">
-                    Memuat riwayat absensi...
+                    Loading attendance history...
                   </td>
                 </tr>
               ) : history.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-slate-400">
-                    Belum ada catatan absensi pada bulan ini.
+                    No attendance records for this month.
                   </td>
                 </tr>
               ) : (
@@ -745,7 +868,7 @@ export function AttendanceSection({
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700">
-                        {rec.work_mode}
+                        {WORK_MODE_LABELS[rec.work_mode] || rec.work_mode}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">
@@ -773,7 +896,7 @@ export function AttendanceSection({
                         className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        Detail
+                        Details
                       </button>
                     </td>
                   </tr>
@@ -791,10 +914,12 @@ export function AttendanceSection({
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h4 className="font-bold text-slate-900">
-                  Bukti Absensi — {formatDateID(previewRecord.work_date)}
+                  Attendance Proof — {formatDateID(previewRecord.work_date)}
                 </h4>
                 <p className="text-xs text-slate-500">
-                  Mode Kerja: {previewRecord.work_mode}
+                  Work Mode:{" "}
+                  {WORK_MODE_LABELS[previewRecord.work_mode] ||
+                    previewRecord.work_mode}
                 </p>
               </div>
               <button
@@ -806,11 +931,10 @@ export function AttendanceSection({
               </button>
             </div>
             <div className="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {/* Clock In */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase text-slate-500">
-                    Absen Masuk
+                    Clock In
                   </span>
                   <AttendanceStatusBadge
                     status={previewRecord.clock_in_status}
@@ -820,12 +944,12 @@ export function AttendanceSection({
                 {previewRecord.clock_in_photo ? (
                   <img
                     src={previewRecord.clock_in_photo}
-                    alt="Foto Masuk"
+                    alt="Clock-In Photo"
                     className="w-full aspect-[4/3] object-cover rounded-xl border border-slate-200"
                   />
                 ) : (
                   <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                    Tidak ada foto
+                    No photo
                   </div>
                 )}
                 <p className="text-sm font-bold text-slate-900">
@@ -843,21 +967,20 @@ export function AttendanceSection({
                       className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
                     >
                       <MapPin className="w-3.5 h-3.5" />
-                      Buka di Google Maps
+                      Open in Google Maps
                     </a>
                   )}
                 {previewRecord.clock_in_note && (
                   <p className="text-xs text-slate-500 italic">
-                    Catatan: {previewRecord.clock_in_note}
+                    Note: {previewRecord.clock_in_note}
                   </p>
                 )}
               </div>
 
-              {/* Clock Out */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase text-slate-500">
-                    Absen Pulang
+                    Clock Out
                   </span>
                   <AttendanceStatusBadge
                     status={previewRecord.clock_out_status}
@@ -867,12 +990,12 @@ export function AttendanceSection({
                 {previewRecord.clock_out_photo ? (
                   <img
                     src={previewRecord.clock_out_photo}
-                    alt="Foto Pulang"
+                    alt="Clock-Out Photo"
                     className="w-full aspect-[4/3] object-cover rounded-xl border border-slate-200"
                   />
                 ) : (
                   <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-                    Belum absen pulang
+                    Not clocked out yet
                   </div>
                 )}
                 <p className="text-sm font-bold text-slate-900">
@@ -890,12 +1013,12 @@ export function AttendanceSection({
                       className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
                     >
                       <MapPin className="w-3.5 h-3.5" />
-                      Buka di Google Maps
+                      Open in Google Maps
                     </a>
                   )}
                 {previewRecord.clock_out_note && (
                   <p className="text-xs text-slate-500 italic">
-                    Catatan: {previewRecord.clock_out_note}
+                    Note: {previewRecord.clock_out_note}
                   </p>
                 )}
               </div>

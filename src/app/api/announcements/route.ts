@@ -30,7 +30,7 @@ export async function GET() {
   } catch (err) {
     console.error("GET /api/announcements error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal memuat pengumuman." },
+      { error: err instanceof Error ? err.message : "Failed to load announcements." },
       { status: 500 }
     );
   }
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     }
     if (user.role !== "hrd") {
       return NextResponse.json(
-        { error: "Hanya Admin HRD yang dapat membuat pengumuman." },
+        { error: "Only HR Admins can create announcements." },
         { status: 403 }
       );
     }
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
 
     if (title.length < 3 || content.length < 5) {
       return NextResponse.json(
-        { error: "Judul (min. 3 karakter) dan isi pengumuman (min. 5 karakter) wajib diisi." },
+        { error: "Title (min. 3 chars) and announcement content (min. 5 chars) are required." },
         { status: 400 }
       );
     }
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        message: "Pengumuman berhasil dipublikasikan ke Beranda.",
+        message: "Announcement published to the Home Dashboard.",
         announcement: inserted[0],
       },
       { status: 201 }
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("POST /api/announcements error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal membuat pengumuman." },
+      { error: err instanceof Error ? err.message : "Failed to create announcement." },
       { status: 500 }
     );
   }

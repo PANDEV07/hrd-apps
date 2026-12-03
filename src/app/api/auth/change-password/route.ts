@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Password saat ini wajib diisi dan password baru minimal 6 karakter.",
+            "Current password is required and new password must be at least 6 characters.",
         },
         { status: 400 }
       );
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
     if (currentPassword === newPassword) {
       return NextResponse.json(
-        { error: "Password baru harus berbeda dari password saat ini." },
+        { error: "New password must be different from your current password." },
         { status: 400 }
       );
     }
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     const storedHash = rows[0]?.password_hash as string | undefined;
     if (!storedHash || !verifyPassword(currentPassword, storedHash)) {
       return NextResponse.json(
-        { error: "Password saat ini tidak sesuai." },
+        { error: "Current password is incorrect." },
         { status: 400 }
       );
     }
@@ -52,12 +52,12 @@ export async function POST(request: Request) {
     `;
 
     return NextResponse.json({
-      message: "Password berhasil diperbarui.",
+      message: "Password updated successfully.",
     });
   } catch (err) {
     console.error("POST /api/auth/change-password error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal mengganti password." },
+      { error: err instanceof Error ? err.message : "Failed to update password." },
       { status: 500 }
     );
   }

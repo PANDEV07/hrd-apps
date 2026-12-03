@@ -15,7 +15,7 @@ export async function PATCH(
     }
     if (user.role !== "hrd") {
       return NextResponse.json(
-        { error: "Hanya Admin HRD yang dapat mengelola data karyawan." },
+        { error: "Only HR Admins can manage employee records." },
         { status: 403 }
       );
     }
@@ -24,7 +24,7 @@ export async function PATCH(
     const targetId = Number(id);
     if (!Number.isInteger(targetId) || targetId <= 0) {
       return NextResponse.json(
-        { error: "ID karyawan tidak valid." },
+        { error: "Invalid employee ID." },
         { status: 400 }
       );
     }
@@ -38,17 +38,16 @@ export async function PATCH(
     `;
     if (existingRows.length === 0) {
       return NextResponse.json(
-        { error: "Data karyawan tidak ditemukan." },
+        { error: "Employee record not found." },
         { status: 404 }
       );
     }
 
-    // Mode 1: Reset Password
     if (body.action === "reset_password") {
       const newPassword = String(body.new_password || "").trim();
       if (newPassword.length < 6) {
         return NextResponse.json(
-          { error: "Password baru minimal 6 karakter." },
+          { error: "New password must be at least 6 characters." },
           { status: 400 }
         );
       }
@@ -57,16 +56,15 @@ export async function PATCH(
         UPDATE users SET password_hash = ${nextHash} WHERE id = ${targetId}
       `;
       return NextResponse.json({
-        message: "Password karyawan berhasil direset.",
+        message: "Employee password has been reset successfully.",
       });
     }
 
-    // Mode 2: Toggle Active / Inactive
     if (body.action === "toggle_active") {
       const nextActive = Boolean(body.is_active);
       if (targetId === user.id && !nextActive) {
         return NextResponse.json(
-          { error: "Anda tidak dapat menonaktifkan akun Anda sendiri." },
+          { error: "You cannot deactivate your own account." },
           { status: 400 }
         );
       }
@@ -76,17 +74,17 @@ export async function PATCH(
         WHERE id = ${targetId}
         RETURNING
           id, employee_code, name, email, role, department, position,
-          annual_leave_quota, annual_leave_used, is_active, created_at
+          annual_leave_quota, annual_leave_used, base_salary, allowance,
+          overtime_rate_per_hour, late_penalty_per_day, is_active, created_at
       `;
       return NextResponse.json({
         message: nextActive
-          ? "Akun karyawan berhasil diaktifkan kembali."
-          : "Akun karyawan berhasil dinonaktifkan.",
+          ? "Employee account reactivated successfully."
+          : "Employee account deactivated successfully.",
         employee: updated[0],
       });
     }
 
-    // Mode 3: Edit Employee Profile
     const employeeCode = String(body.employee_code || "").trim().toUpperCase();
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
@@ -101,17 +99,27 @@ export async function PATCH(
       0,
       Math.min(60, Number(body.annual_leave_used ?? 0))
     );
+    const baseSalary = Math.max(0, Math.round(Number(body.base_salary ?? 5000000) || 0));
+    const allowance = Math.max(0, Math.round(Number(body.allowance ?? 500000) || 0));
+    const overtimeRate = Math.max(
+      0,
+      Math.round(Number(body.overtime_rate_per_hour ?? 35000) || 0)
+    );
+    const latePenalty = Math.max(
+      0,
+      Math.round(Number(body.late_penalty_per_day ?? 25000) || 0)
+    );
 
     if (!employeeCode || !name || !email || !department || !position) {
       return NextResponse.json(
-        { error: "NIP, nama, email, departemen, dan jabatan wajib diisi." },
+        { error: "Employee ID, name, email, department, and position are required." },
         { status: 400 }
       );
     }
 
     if (targetId === user.id && role !== "hrd") {
       return NextResponse.json(
-        { error: "Anda tidak dapat menurunkan peran Admin HRD milik sendiri." },
+        { error: "You cannot downgrade your own HR Admin role." },
         { status: 400 }
       );
     }
@@ -126,23 +134,28 @@ export async function PATCH(
         department = ${department},
         position = ${position},
         annual_leave_quota = ${annualLeaveQuota},
-        annual_leave_used = ${annualLeaveUsed}
+        annual_leave_used = ${annualLeaveUsed},
+        base_salary = ${baseSalary},
+        allowance = ${allowance},
+        overtime_rate_per_hour = ${overtimeRate},
+        late_penalty_per_day = ${latePenalty}
       WHERE id = ${targetId}
       RETURNING
         id, employee_code, name, email, role, department, position,
-        annual_leave_quota, annual_leave_used, is_active, created_at
+        annual_leave_quota, annual_leave_used, base_salary, allowance,
+        overtime_rate_per_hour, late_penalty_per_day, is_active, created_at
     `;
 
     return NextResponse.json({
-      message: `Data karyawan ${name} berhasil diperbarui.`,
+      message: `Profile and salary details for ${name} updated successfully.`,
       employee: updated[0],
     });
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Gagal memperbarui data karyawan.";
+      err instanceof Error ? err.message : "Failed to update employee record.";
     if (message.includes("duplicate key") || message.includes("unique")) {
       return NextResponse.json(
-        { error: "NIP atau email sudah digunakan karyawan lain." },
+        { error: "Employee ID or email is already in use by another employee." },
         { status: 409 }
       );
     }

@@ -2,11 +2,13 @@
 
 import type {
   AnnouncementCategory,
+  PayrollStatus,
   RequestStatus,
   RequestType,
 } from "@/lib/types";
 import {
   ANNOUNCEMENT_CATEGORY_LABELS,
+  PAYROLL_STATUS_LABELS,
   REQUEST_STATUS_LABELS,
   REQUEST_TYPE_LABELS,
 } from "@/lib/types";
@@ -67,6 +69,22 @@ export function AnnouncementCategoryBadge({
   );
 }
 
+export function PayrollStatusBadge({ status }: { status: PayrollStatus }) {
+  const styles: Record<PayrollStatus, string> = {
+    draft: "bg-slate-100 text-slate-600 ring-slate-500/20",
+    published: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    paid: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[status]}`}
+    >
+      {PAYROLL_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
 export function AttendanceStatusBadge({
   status,
   type,
@@ -77,7 +95,7 @@ export function AttendanceStatusBadge({
   if (!status) {
     return (
       <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
-        Belum tercatat
+        Not recorded
       </span>
     );
   }
@@ -86,13 +104,13 @@ export function AttendanceStatusBadge({
     if (status === "on_time") {
       return (
         <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-          Tepat Waktu
+          On Time
         </span>
       );
     }
     return (
       <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">
-        Terlambat
+        Late
       </span>
     );
   }
@@ -100,14 +118,14 @@ export function AttendanceStatusBadge({
   if (status === "early_leave") {
     return (
       <span className="inline-flex items-center rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-semibold text-orange-700 ring-1 ring-inset ring-orange-600/20">
-        Pulang Cepat
+        Early Leave
       </span>
     );
   }
   if (status === "overtime") {
     return (
       <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
-        Lembur
+        Overtime
       </span>
     );
   }

@@ -40,71 +40,71 @@ const LEAVE_TYPE_OPTIONS: Array<{
 }> = [
   {
     value: "cuti",
-    label: "Pengajuan Cuti",
-    description: "Cuti tahunan, menikah, melahirkan, atau keperluan penting",
+    label: "Leave Request",
+    description: "Annual, marriage, maternity, bereavement, or personal leave",
   },
   {
     value: "sakit",
-    label: "Pengajuan Sakit",
-    description: "Izin tidak masuk karena sakit (dengan lampiran surat dokter)",
+    label: "Sick Leave",
+    description: "Medical absence with optional doctor's note attachment",
   },
   {
     value: "izin_pulang_cepat",
-    label: "Izin Pulang Cepat",
-    description: "Meninggalkan kantor sebelum jam pulang standar",
+    label: "Early Leave Permission",
+    description: "Leave the office earlier than standard working hours",
   },
   {
     value: "izin_datang_terlambat",
-    label: "Izin Datang Terlambat",
-    description: "Tiba di kantor melewati jam masuk standar",
+    label: "Late Arrival Permission",
+    description: "Arrive at the office later than standard start time",
   },
   {
     value: "lembur",
-    label: "Pengajuan Lembur (Overtime)",
-    description: "Ajukan jam kerja lembur di luar jam kerja normal",
+    label: "Overtime Request",
+    description: "Submit overtime working hours beyond normal schedule",
   },
   {
     value: "koreksi_absensi",
-    label: "Koreksi Absensi",
+    label: "Attendance Correction",
     description:
-      "Perbaiki jam masuk/pulang karena lupa absen atau kendala perangkat/GPS",
+      "Correct clock-in/out times for missed punches or GPS/device issues",
   },
 ];
 
 const CATEGORIES_BY_TYPE: Record<RequestType, string[]> = {
   cuti: [
-    "Cuti Tahunan",
-    "Cuti Keperluan Penting",
-    "Cuti Menikah",
-    "Cuti Melahirkan",
-    "Cuti Duka",
+    "Annual Leave",
+    "Personal Leave",
+    "Marriage Leave",
+    "Maternity Leave",
+    "Bereavement Leave",
   ],
-  sakit: ["Rawat Jalan", "Rawat Inap", "Istirahat Anjuran Dokter"],
+  sakit: ["Outpatient", "Inpatient / Hospitalization", "Doctor Recommended Rest"],
   izin_pulang_cepat: [
-    "Keperluan Medis",
-    "Urusan Keluarga",
-    "Keperluan Pribadi Mendesak",
-    "Tugas / Dinas Luar",
+    "Medical Appointment",
+    "Family Matter",
+    "Urgent Personal Matter",
+    "External Duty / Client Visit",
   ],
   izin_datang_terlambat: [
-    "Kendala Transportasi",
-    "Keperluan Medis",
-    "Urusan Keluarga",
-    "Keperluan Pribadi Mendesak",
-    "Tugas / Dinas Luar",
+    "Transportation Issue",
+    "Medical Appointment",
+    "Family Matter",
+    "Urgent Personal Matter",
+    "External Duty / Client Visit",
   ],
   lembur: [
-    "Lembur Hari Kerja",
-    "Lembur Akhir Pekan / Libur",
-    "Proyek / Deadline Mendesak",
-    "Maintenance / Operasional Khusus",
+    "Weekday Overtime",
+    "Weekend / Holiday Overtime",
+    "Urgent Project Deadline",
+    "Special Operations / Maintenance",
   ],
   koreksi_absensi: [
-    "Lupa Absen Pulang",
-    "Lupa Absen Masuk",
-    "Lupa Absen Masuk & Pulang",
-    "Kendala GPS / Sinyal",
-    "Kendala Aplikasi / Perangkat",
+    "Missed Clock-Out",
+    "Missed Clock-In",
+    "Missed Clock-In & Clock-Out",
+    "GPS / Signal Issue",
+    "App / Device Issue",
   ],
 };
 
@@ -199,7 +199,7 @@ export function RequestFormSection({
     if (file.size > 2 * 1024 * 1024) {
       setFeedback({
         type: "error",
-        text: "Ukuran lampiran maksimal 2 MB.",
+        text: "Maximum attachment size is 2 MB.",
       });
       return;
     }
@@ -245,14 +245,14 @@ export function RequestFormSection({
       if (!res.ok) {
         setFeedback({
           type: "error",
-          text: data.error || "Gagal mengirim pengajuan.",
+          text: data.error || "Failed to submit request.",
         });
         return;
       }
 
       setFeedback({
         type: "success",
-        text: data.message || "Pengajuan berhasil dikirim ke HRD.",
+        text: data.message || "Request submitted successfully to HR.",
       });
       setReason("");
       setAttachmentName(null);
@@ -262,7 +262,7 @@ export function RequestFormSection({
     } catch {
       setFeedback({
         type: "error",
-        text: "Terjadi kesalahan jaringan saat mengirim pengajuan.",
+        text: "Network error while submitting request.",
       });
     } finally {
       setSubmitting(false);
@@ -322,8 +322,8 @@ export function RequestFormSection({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Unified Leave / Overtime / Correction Form Card */}
-        <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+        {/* Unified Request Form Card */}
+        <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
           <div className="flex items-start gap-3.5 mb-6">
             <div
               className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${headerIconConfig[requestType].bg}`}
@@ -332,7 +332,7 @@ export function RequestFormSection({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Form Permintaan Leave, Lembur &amp; Koreksi
+                Leave, Overtime &amp; Correction Request
               </h2>
               <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                 {selectedMeta.description}
@@ -362,7 +362,7 @@ export function RequestFormSection({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                  Tipe Permintaan
+                  Request Type
                 </label>
                 <select
                   value={requestType}
@@ -381,7 +381,7 @@ export function RequestFormSection({
 
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                  Kategori Detail
+                  Category
                 </label>
                 <select
                   value={subCategory}
@@ -397,13 +397,12 @@ export function RequestFormSection({
               </div>
             </div>
 
-            {/* Dynamic Date / Time Inputs based on Type */}
             {isMultiDay && (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Tanggal Mulai
+                      Start Date
                     </label>
                     <input
                       type="date"
@@ -420,7 +419,7 @@ export function RequestFormSection({
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Tanggal Selesai
+                      End Date
                     </label>
                     <input
                       type="date"
@@ -434,10 +433,10 @@ export function RequestFormSection({
                 </div>
                 <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 flex items-center justify-between text-xs">
                   <span className="text-slate-600 font-medium">
-                    Total Durasi {REQUEST_TYPE_LABELS[requestType]}
+                    Total {REQUEST_TYPE_LABELS[requestType]} Duration
                   </span>
                   <span className="font-bold text-indigo-700 text-sm">
-                    {calculatedDays} Hari
+                    {calculatedDays} Day(s)
                   </span>
                 </div>
               </>
@@ -447,7 +446,7 @@ export function RequestFormSection({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    Tanggal Izin
+                    Permission Date
                   </label>
                   <input
                     type="date"
@@ -463,8 +462,8 @@ export function RequestFormSection({
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                     {requestType === "izin_pulang_cepat"
-                      ? "Jam Rencana Pulang (WIB)"
-                      : "Perkiraan Jam Kedatangan (WIB)"}
+                      ? "Planned Departure Time (WIB)"
+                      : "Estimated Arrival Time (WIB)"}
                   </label>
                   <input
                     type="time"
@@ -482,7 +481,7 @@ export function RequestFormSection({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Tanggal Lembur
+                      Overtime Date
                     </label>
                     <input
                       type="date"
@@ -497,7 +496,7 @@ export function RequestFormSection({
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Jam Mulai (WIB)
+                      Start Time (WIB)
                     </label>
                     <input
                       type="time"
@@ -509,7 +508,7 @@ export function RequestFormSection({
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Jam Selesai (WIB)
+                      End Time (WIB)
                     </label>
                     <input
                       type="time"
@@ -522,10 +521,10 @@ export function RequestFormSection({
                 </div>
                 <div className="rounded-xl bg-purple-50/70 border border-purple-200 px-4 py-2.5 flex items-center justify-between text-xs">
                   <span className="text-purple-800 font-medium">
-                    Estimasi Durasi Lembur
+                    Estimated Overtime Duration
                   </span>
                   <span className="font-bold text-purple-900 text-sm">
-                    {calculatedHours} Jam
+                    {calculatedHours} Hour(s)
                   </span>
                 </div>
               </>
@@ -536,7 +535,7 @@ export function RequestFormSection({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Tanggal Absensi
+                      Attendance Date
                     </label>
                     <input
                       type="date"
@@ -551,7 +550,7 @@ export function RequestFormSection({
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Jam Masuk (Opsional)
+                      Clock-In Time (Optional)
                     </label>
                     <input
                       type="time"
@@ -562,7 +561,7 @@ export function RequestFormSection({
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Jam Pulang (Opsional)
+                      Clock-Out Time (Optional)
                     </label>
                     <input
                       type="time"
@@ -573,9 +572,9 @@ export function RequestFormSection({
                   </div>
                 </div>
                 <p className="text-[11px] text-teal-700 bg-teal-50 border border-teal-200 rounded-xl px-3.5 py-2">
-                  Kosongkan salah satu jam jika hanya ingin mengoreksi Jam Masuk
-                  atau Jam Pulang saja. Setelah disetujui HRD, data absensi Anda
-                  pada tanggal tersebut akan otomatis diperbarui.
+                  Leave one time blank if you only need to correct Clock-In or
+                  Clock-Out. Once approved by HR, your attendance record for
+                  that date will be updated automatically.
                 </p>
               </>
             )}
@@ -584,10 +583,10 @@ export function RequestFormSection({
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                 {requestType === "sakit"
-                  ? "Keterangan Keluhan / Kondisi Kesehatan"
+                  ? "Medical Condition / Notes"
                   : isOvertime
-                    ? "Rincian Pekerjaan Lembur"
-                    : "Alasan & Keterangan Lengkap"}
+                    ? "Overtime Task Description"
+                    : "Reason & Details"}
               </label>
               <textarea
                 rows={4}
@@ -597,16 +596,16 @@ export function RequestFormSection({
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={
                   requestType === "cuti"
-                    ? "Jelaskan rencana cuti dan informasi delegasi/handover pekerjaan..."
+                    ? "Describe your leave plan and task handover details..."
                     : requestType === "sakit"
-                      ? "Jelaskan keluhan kesehatan atau saran istirahat dari dokter..."
+                      ? "Describe your symptoms or doctor's rest recommendation..."
                       : isOvertime
-                        ? "Jelaskan pekerjaan / target yang dikerjakan saat lembur..."
+                        ? "Describe the tasks/deliverables worked on during overtime..."
                         : isCorrection
-                          ? "Jelaskan kendala yang terjadi (mis. lupa klik absen pulang setelah shift selesai)..."
+                          ? "Explain what happened (e.g. forgot to clock out after shift ended)..."
                           : requestType === "izin_pulang_cepat"
-                            ? "Jelaskan keperluan pulang lebih awal dan status pekerjaan hari ini..."
-                            : "Jelaskan alasan datang terlambat dan estimasi waktu tiba..."
+                            ? "Explain the reason for leaving early and your daily task status..."
+                            : "Explain the reason for late arrival and expected arrival time..."
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
               />
@@ -616,10 +615,10 @@ export function RequestFormSection({
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                 {requestType === "sakit"
-                  ? "Lampiran Surat Keterangan Dokter (Opsional, maks. 2 MB)"
+                  ? "Medical Certificate / Doctor's Note (Optional, max 2 MB)"
                   : isCorrection
-                    ? "Bukti Pendukung / Screenshot (Opsional, maks. 2 MB)"
-                    : "Dokumen Pendukung (Opsional, maks. 2 MB)"}
+                    ? "Supporting Proof / Screenshot (Optional, max 2 MB)"
+                    : "Supporting Document (Optional, max 2 MB)"}
               </label>
               {attachmentName ? (
                 <div className="flex items-center justify-between p-3 rounded-xl bg-indigo-50 border border-indigo-200">
@@ -637,17 +636,17 @@ export function RequestFormSection({
                     }}
                     className="text-xs font-semibold text-rose-600 hover:text-rose-700 ml-3 cursor-pointer"
                   >
-                    Hapus
+                    Remove
                   </button>
                 </div>
               ) : (
                 <label className="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-slate-50 transition cursor-pointer text-center">
                   <Upload className="w-5 h-5 text-slate-400 mb-1.5" />
                   <span className="text-xs font-semibold text-slate-700">
-                    Klik untuk unggah foto / PDF
+                    Click to upload photo or PDF
                   </span>
                   <span className="text-[11px] text-slate-400 mt-0.5">
-                    Format JPG, PNG, atau PDF hingga 2 MB
+                    JPG, PNG, or PDF up to 2 MB
                   </span>
                   <input
                     type="file"
@@ -666,8 +665,8 @@ export function RequestFormSection({
             >
               <Send className="w-4 h-4" />
               {submitting
-                ? "Mengirim Pengajuan..."
-                : `Kirim ${REQUEST_TYPE_LABELS[requestType]} ke HRD`}
+                ? "Submitting Request..."
+                : `Submit ${REQUEST_TYPE_LABELS[requestType]} to HR`}
             </button>
           </form>
         </div>
@@ -676,14 +675,14 @@ export function RequestFormSection({
         <div className="xl:col-span-5 space-y-6">
           <div className="bg-gradient-to-br from-indigo-600 to-blue-700 rounded-2xl p-6 text-white shadow-sm">
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-100">
-              Saldo Cuti Tahunan Anda
+              Your Annual Leave Balance
             </p>
             <div className="mt-3 flex items-baseline gap-2">
               <span className="text-4xl font-extrabold">
                 {remainingAnnualLeave}
               </span>
               <span className="text-sm text-indigo-100">
-                hari tersisa dari {user.annual_leave_quota} hari
+                day(s) remaining out of {user.annual_leave_quota} days
               </span>
             </div>
             <div className="mt-4 h-2.5 w-full rounded-full bg-white/20 overflow-hidden">
@@ -702,7 +701,7 @@ export function RequestFormSection({
               />
             </div>
             <p className="text-xs text-indigo-100 mt-2.5">
-              Terpakai tahun ini: <strong>{user.annual_leave_used} hari</strong>
+              Used this year: <strong>{user.annual_leave_used} day(s)</strong>
             </p>
           </div>
 
@@ -710,83 +709,80 @@ export function RequestFormSection({
             <div className="flex items-center gap-2 mb-3">
               <ClipboardList className="w-4 h-4 text-indigo-600" />
               <h3 className="text-sm font-bold text-slate-900">
-                Ketentuan {REQUEST_TYPE_LABELS[requestType]}
+                {REQUEST_TYPE_LABELS[requestType]} Policy
               </h3>
             </div>
             {requestType === "cuti" && (
               <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
                 <li>
-                  • Pengajuan cuti tahunan disarankan diajukan minimal{" "}
-                  <strong>3 hari kerja</strong> sebelumnya.
+                  • Annual leave should ideally be requested at least{" "}
+                  <strong>3 working days</strong> in advance.
                 </li>
                 <li>
-                  • Kuota cuti tahunan otomatis berkurang hanya saat HRD
-                  menyetujui pengajuan.
+                  • Annual leave quota is only deducted once approved by HR.
                 </li>
                 <li>
-                  • Cuti melahirkan, menikah, dan duka tidak mengurangi kuota
-                  cuti tahunan.
+                  • Marriage, maternity, and bereavement leave do not deduct
+                  from your annual leave balance.
                 </li>
               </ul>
             )}
             {requestType === "sakit" && (
               <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
                 <li>
-                  • Pengajuan sakit untuk durasi{" "}
-                  <strong>lebih dari 1 hari</strong> disarankan melampirkan
-                  Surat Keterangan Dokter.
+                  • Sick leave lasting <strong>more than 1 day</strong> should
+                  include a medical certificate / doctor&apos;s note.
                 </li>
                 <li>
-                  • Pengajuan sakit tidak mengurangi saldo cuti tahunan Anda.
+                  • Sick leave does not deduct from your annual leave balance.
                 </li>
               </ul>
             )}
             {requestType === "izin_pulang_cepat" && (
               <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
                 <li>
-                  • Ajukan izin pulang cepat sebelum meninggalkan kantor dan
-                  pastikan tugas prioritas telah terkoordinasi.
+                  • Submit your request before leaving the office and coordinate
+                  priority tasks with your team.
                 </li>
                 <li>
-                  • Tetap lakukan <strong>Absen Pulang</strong> pada menu
-                  Absensi Online saat meninggalkan kantor.
+                  • Remember to still record your <strong>Clock Out</strong> on
+                  the Online Attendance page when departing.
                 </li>
               </ul>
             )}
             {requestType === "izin_datang_terlambat" && (
               <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
                 <li>
-                  • Kirim form izin seawal mungkin beserta perkiraan jam tiba
-                  agar tim mengetahui jadwal Anda.
+                  • Notify HR as early as possible with your estimated arrival
+                  time.
                 </li>
                 <li>
-                  • Tetap lakukan <strong>Absen Masuk</strong> pada menu Absensi
-                  Online setibanya di kantor.
+                  • Remember to still record your <strong>Clock In</strong> on
+                  the Online Attendance page upon arrival.
                 </li>
               </ul>
             )}
             {requestType === "lembur" && (
               <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
                 <li>
-                  • Ajukan lembur sesuai instruksi atau persetujuan atasan /
-                  kebutuhan operasional.
+                  • Submit overtime requests based on operational needs or
+                  supervisor approval.
                 </li>
                 <li>
-                  • Tuliskan rincian pekerjaan yang diselesaikan agar HRD dapat
-                  memverifikasi durasi lembur dengan cepat.
+                  • Approved overtime hours are automatically included in your
+                  monthly payroll calculation.
                 </li>
               </ul>
             )}
             {requestType === "koreksi_absensi" && (
               <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
                 <li>
-                  • Gunakan form ini apabila Anda lupa absen masuk/pulang atau
-                  mengalami kendala teknis.
+                  • Use this form if you missed a clock-in/out punch or had a
+                  device/GPS issue.
                 </li>
                 <li>
-                  • Saat HRD menyetujui pengajuan, sistem akan{" "}
-                  <strong>otomatis memperbarui catatan absensi</strong> pada
-                  tanggal yang diajukan.
+                  • Upon HR approval, your attendance log for that date will be{" "}
+                  <strong>automatically updated</strong>.
                 </li>
               </ul>
             )}
@@ -799,11 +795,11 @@ export function RequestFormSection({
         <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-slate-900">
-              Riwayat Permintaan Leave, Lembur &amp; Koreksi
+              My Request History
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Pantau seluruh pengajuan cuti, sakit, izin, lembur, dan koreksi
-              absensi Anda
+              Track all leave, sick, permission, overtime, and correction
+              requests
             </p>
           </div>
           <select
@@ -811,7 +807,7 @@ export function RequestFormSection({
             onChange={(e) => setHistoryFilter(e.target.value)}
             className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
-            <option value="all">Semua Tipe</option>
+            <option value="all">All Types</option>
             {LEAVE_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
@@ -824,25 +820,25 @@ export function RequestFormSection({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
-                <th className="py-3 px-5">Tipe &amp; Kategori</th>
-                <th className="py-3 px-4">Tanggal / Jam</th>
-                <th className="py-3 px-4">Alasan</th>
+                <th className="py-3 px-5">Type &amp; Category</th>
+                <th className="py-3 px-4">Date / Time</th>
+                <th className="py-3 px-4">Reason</th>
                 <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Catatan HRD</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                <th className="py-3 px-4">HR Note</th>
+                <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-400">
-                    Memuat riwayat pengajuan...
+                    Loading request history...
                   </td>
                 </tr>
               ) : filteredRequests.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-400">
-                    Belum ada pengajuan yang tercatat.
+                    No requests found.
                   </td>
                 </tr>
               ) : (
@@ -865,12 +861,12 @@ export function RequestFormSection({
                       </p>
                       <p className="text-slate-500 mt-0.5">
                         {req.request_type === "lembur"
-                          ? `${req.requested_time} – ${req.end_time} WIB (${req.duration_hours ?? 0} jam)`
+                          ? `${req.requested_time} – ${req.end_time} WIB (${req.duration_hours ?? 0} hrs)`
                           : req.request_type === "koreksi_absensi"
-                            ? `${req.requested_time ? `Masuk ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Pulang ${req.end_time}` : ""} WIB`
+                            ? `${req.requested_time ? `In ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Out ${req.end_time}` : ""} WIB`
                             : req.requested_time
-                              ? `Pukul ${req.requested_time} WIB`
-                              : `${req.total_days} hari`}
+                              ? `At ${req.requested_time} WIB`
+                              : `${req.total_days} day(s)`}
                       </p>
                     </td>
                     <td className="py-3.5 px-4 max-w-xs">
@@ -918,10 +914,10 @@ export function RequestFormSection({
                           className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          Batalkan
+                          Cancel
                         </button>
                       ) : (
-                        <span className="text-xs text-slate-400">Selesai</span>
+                        <span className="text-xs text-slate-400">Closed</span>
                       )}
                     </td>
                   </tr>
@@ -938,7 +934,7 @@ export function RequestFormSection({
           <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <p className="font-bold text-sm text-slate-900 truncate">
-                Lampiran: {previewAttachment.name}
+                Attachment: {previewAttachment.name}
               </p>
               <button
                 type="button"
@@ -966,7 +962,7 @@ export function RequestFormSection({
                     download={previewAttachment.name}
                     className="inline-flex items-center gap-2 bg-indigo-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-indigo-700"
                   >
-                    Unduh Lampiran
+                    Download Attachment
                   </a>
                 </div>
               )}

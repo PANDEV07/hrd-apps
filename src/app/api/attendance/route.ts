@@ -80,7 +80,7 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("GET /api/attendance error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal memuat data absensi." },
+      { error: err instanceof Error ? err.message : "Failed to load attendance data." },
       { status: 500 }
     );
   }
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
     const action = body.action as "clock_in" | "clock_out";
     if (action !== "clock_in" && action !== "clock_out") {
       return NextResponse.json(
-        { error: "Aksi absensi tidak valid." },
+        { error: "Invalid attendance action." },
         { status: 400 }
       );
     }
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
         ? body.address.trim().slice(0, 300)
         : lat !== null && lng !== null
           ? `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-          : "Lokasi tidak terdeteksi";
+          : "Location unavailable";
     const photo = typeof body.photo === "string" ? body.photo : null;
     const note =
       typeof body.note === "string" ? body.note.trim().slice(0, 500) : null;
@@ -123,14 +123,14 @@ export async function POST(request: Request) {
 
     if (!photo || !photo.startsWith("data:image/")) {
       return NextResponse.json(
-        { error: "Foto selfie kamera wajib diambil sebelum melakukan absensi." },
+        { error: "A selfie photo is required before clocking in or out." },
         { status: 400 }
       );
     }
 
     if (photo.length > 600_000) {
       return NextResponse.json(
-        { error: "Ukuran foto terlalu besar. Silakan ambil ulang foto." },
+        { error: "Photo size is too large. Please retake the photo." },
         { status: 400 }
       );
     }
@@ -167,7 +167,7 @@ export async function POST(request: Request) {
     if (action === "clock_in") {
       if (existing?.clock_in_at) {
         return NextResponse.json(
-          { error: "Anda sudah melakukan absen masuk hari ini." },
+          { error: "You have already clocked in today." },
           { status: 409 }
         );
       }
@@ -178,30 +178,14 @@ export async function POST(request: Request) {
 
       const inserted = await sql`
         INSERT INTO attendances (
-          user_id,
-          work_date,
-          clock_in_at,
-          clock_in_lat,
-          clock_in_lng,
-          clock_in_address,
-          clock_in_distance_m,
-          clock_in_photo,
-          clock_in_status,
-          clock_in_note,
-          work_mode
+          user_id, work_date, clock_in_at, clock_in_lat, clock_in_lng,
+          clock_in_address, clock_in_distance_m, clock_in_photo,
+          clock_in_status, clock_in_note, work_mode
         )
         VALUES (
-          ${user.id},
-          ${today}::date,
-          NOW(),
-          ${lat},
-          ${lng},
-          ${address},
-          ${distanceMeters},
-          ${photo},
-          ${status},
-          ${note},
-          ${workMode}
+          ${user.id}, ${today}::date, NOW(), ${lat}, ${lng},
+          ${address}, ${distanceMeters}, ${photo},
+          ${status}, ${note}, ${workMode}
         )
         RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
       `;
@@ -209,20 +193,20 @@ export async function POST(request: Request) {
       return NextResponse.json({
         message:
           status === "late"
-            ? "Absen masuk tercatat (Terlambat)."
-            : "Absen masuk berhasil dicatat (Tepat Waktu).",
+            ? "Clock-in recorded (Late)."
+            : "Clock-in recorded successfully (On Time).",
         record: inserted[0],
       });
     } else {
       if (!existing?.clock_in_at) {
         return NextResponse.json(
-          { error: "Anda belum melakukan absen masuk hari ini." },
+          { error: "You have not clocked in yet today." },
           { status: 400 }
         );
       }
       if (existing.clock_out_at) {
         return NextResponse.json(
-          { error: "Anda sudah melakukan absen pulang hari ini." },
+          { error: "You have already clocked out today." },
           { status: 409 }
         );
       }
@@ -251,14 +235,14 @@ export async function POST(request: Request) {
       `;
 
       return NextResponse.json({
-        message: "Absen pulang berhasil dicatat. Terima kasih atas kerja keras Anda hari ini!",
+        message: "Clock-out recorded successfully. Thank you for your work today!",
         record: updated[0],
       });
     }
   } catch (err) {
     console.error("POST /api/attendance error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal menyimpan absensi." },
+      { error: err instanceof Error ? err.message : "Failed to save attendance." },
       { status: 500 }
     );
   }
