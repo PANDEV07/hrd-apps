@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
-import { calculateInclusiveDays } from "@/lib/time";
+import { calculateInclusiveDays, timeToMinutes } from "@/lib/time";
 import type { RequestType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +11,8 @@ const ALLOWED_TYPES: RequestType[] = [
   "sakit",
   "izin_pulang_cepat",
   "izin_datang_terlambat",
+  "lembur",
+  "koreksi_absensi",
 ];
 
 export async function GET(request: Request) {
@@ -105,6 +107,10 @@ export async function POST(request: Request) {
       typeof body.requested_time === "string" && body.requested_time.trim()
         ? body.requested_time.trim().slice(0, 10)
         : null;
+    const endTime =
+      typeof body.end_time === "string" && body.end_time.trim()
+        ? body.end_time.trim().slice(0, 10)
+        : null;
     const reason = String(body.reason || "").trim();
     const attachmentName =
       typeof body.attachment_name === "string" && body.attachment_name.trim()
@@ -124,16 +130,18 @@ export async function POST(request: Request) {
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
       return NextResponse.json(
-        { error: "Tanggal mulai wajib diisi dengan format valid." },
+        { error: "Tanggal wajib diisi dengan format valid." },
         { status: 400 }
       );
     }
 
-    const isTimePermission =
+    const isSingleDayType =
       requestType === "izin_pulang_cepat" ||
-      requestType === "izin_datang_terlambat";
+      requestType === "izin_datang_terlambat" ||
+      requestType === "lembur" ||
+      requestType === "koreksi_absensi";
 
-    const endDate = isTimePermission ? startDate : endDateRaw;
+    const endDate = isSingleDayType ? startDate : endDateRaw;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate) {
       return NextResponse.json(
         { error: "Tanggal selesai harus sama atau setelah tanggal mulai." },
@@ -141,7 +149,11 @@ export async function POST(request: Request) {
       );
     }
 
-    if (isTimePermission && !requestedTime) {
+    if (
+      (requestType === "izin_pulang_cepat" ||
+        requestType === "izin_datang_terlambat") &&
+      !requestedTime
+    ) {
       return NextResponse.json(
         {
           error:
@@ -151,6 +163,41 @@ export async function POST(request: Request) {
         },
         { status: 400 }
       );
+    }
+
+    let durationHours: number | null = null;
+    if (requestType === "lembur") {
+      if (!requestedTime || !endTime) {
+        return NextResponse.json(
+          { error: "Jam mulai dan jam selesai lembur wajib diisi." },
+          { status: 400 }
+        );
+      }
+      const startMin = timeToMinutes(requestedTime);
+      let endMin = timeToMinutes(endTime);
+      if (endMin <= startMin) {
+        // Support crossing midnight overtime
+        endMin += 24 * 60;
+      }
+      durationHours = Math.round(((endMin - startMin) / 60) * 100) / 100;
+      if (durationHours <= 0 || durationHours > 16) {
+        return NextResponse.json(
+          { error: "Durasi lembur harus antara 0,5 hingga 16 jam." },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (requestType === "koreksi_absensi") {
+      if (!requestedTime && !endTime) {
+        return NextResponse.json(
+          {
+            error:
+              "Isi minimal salah satu: Jam Masuk atau Jam Pulang yang ingin dikoreksi.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     if (reason.length < 5) {
@@ -167,7 +214,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const totalDays = isTimePermission
+    const totalDays = isSingleDayType
       ? 1
       : calculateInclusiveDays(startDate, endDate);
 
@@ -196,6 +243,8 @@ export async function POST(request: Request) {
         end_date,
         total_days,
         requested_time,
+        end_time,
+        duration_hours,
         reason,
         attachment_name,
         attachment_data
@@ -208,6 +257,8 @@ export async function POST(request: Request) {
         ${endDate}::date,
         ${totalDays},
         ${requestedTime},
+        ${endTime},
+        ${durationHours},
         ${reason},
         ${attachmentName},
         ${attachmentData}

@@ -6,9 +6,13 @@ export type RequestType =
   | "cuti"
   | "sakit"
   | "izin_pulang_cepat"
-  | "izin_datang_terlambat";
+  | "izin_datang_terlambat"
+  | "lembur"
+  | "koreksi_absensi";
 
 export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+export type AnnouncementCategory = "info" | "penting" | "acara";
 
 export interface UserProfile {
   id: number;
@@ -65,6 +69,8 @@ export interface HrRequestRecord {
   end_date: string;
   total_days: number;
   requested_time: string | null;
+  end_time: string | null;
+  duration_hours: number | null;
   reason: string;
   attachment_name: string | null;
   attachment_data: string | null;
@@ -73,6 +79,17 @@ export interface HrRequestRecord {
   reviewer_name?: string | null;
   reviewed_at: string | null;
   review_note: string | null;
+  created_at: string;
+}
+
+export interface AnnouncementRecord {
+  id: number;
+  title: string;
+  content: string;
+  category: AnnouncementCategory;
+  is_pinned: boolean;
+  created_by: number | null;
+  author_name?: string | null;
   created_at: string;
 }
 
@@ -93,6 +110,8 @@ export const REQUEST_TYPE_LABELS: Record<RequestType, string> = {
   sakit: "Pengajuan Sakit",
   izin_pulang_cepat: "Izin Pulang Cepat",
   izin_datang_terlambat: "Izin Datang Terlambat",
+  lembur: "Pengajuan Lembur",
+  koreksi_absensi: "Koreksi Absensi",
 };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
@@ -100,4 +119,10 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   approved: "Disetujui",
   rejected: "Ditolak",
   cancelled: "Dibatalkan",
+};
+
+export const ANNOUNCEMENT_CATEGORY_LABELS: Record<AnnouncementCategory, string> = {
+  info: "Informasi",
+  penting: "Penting",
+  acara: "Agenda / Acara",
 };

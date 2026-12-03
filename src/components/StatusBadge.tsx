@@ -1,7 +1,15 @@
 "use client";
 
-import type { RequestStatus, RequestType } from "@/lib/types";
-import { REQUEST_STATUS_LABELS, REQUEST_TYPE_LABELS } from "@/lib/types";
+import type {
+  AnnouncementCategory,
+  RequestStatus,
+  RequestType,
+} from "@/lib/types";
+import {
+  ANNOUNCEMENT_CATEGORY_LABELS,
+  REQUEST_STATUS_LABELS,
+  REQUEST_TYPE_LABELS,
+} from "@/lib/types";
 
 export function RequestStatusBadge({ status }: { status: RequestStatus }) {
   const styles: Record<RequestStatus, string> = {
@@ -26,6 +34,8 @@ export function RequestTypeBadge({ type }: { type: RequestType }) {
     sakit: "bg-rose-50 text-rose-700 ring-rose-600/20",
     izin_pulang_cepat: "bg-orange-50 text-orange-700 ring-orange-600/20",
     izin_datang_terlambat: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    lembur: "bg-purple-50 text-purple-700 ring-purple-600/20",
+    koreksi_absensi: "bg-teal-50 text-teal-700 ring-teal-600/20",
   };
 
   return (
@@ -33,6 +43,26 @@ export function RequestTypeBadge({ type }: { type: RequestType }) {
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${styles[type]}`}
     >
       {REQUEST_TYPE_LABELS[type]}
+    </span>
+  );
+}
+
+export function AnnouncementCategoryBadge({
+  category,
+}: {
+  category: AnnouncementCategory;
+}) {
+  const styles: Record<AnnouncementCategory, string> = {
+    info: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    penting: "bg-rose-50 text-rose-700 ring-rose-600/20",
+    acara: "bg-purple-50 text-purple-700 ring-purple-600/20",
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[category]}`}
+    >
+      {ANNOUNCEMENT_CATEGORY_LABELS[category]}
     </span>
   );
 }

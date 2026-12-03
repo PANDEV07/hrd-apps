@@ -2,22 +2,30 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   ClipboardCheck,
   Download,
   Eye,
   FileText,
+  KeyRound,
   LocateFixed,
   MapPin,
+  Megaphone,
+  Pencil,
+  Pin,
   Plus,
+  Power,
   Settings,
+  Trash2,
   Users,
   X,
   XCircle,
-  AlertCircle,
 } from "lucide-react";
 import type {
+  AnnouncementCategory,
+  AnnouncementRecord,
   AttendanceRecord,
   CompanySettings,
   HrRequestRecord,
@@ -29,19 +37,25 @@ import {
   getJakartaDateString,
 } from "@/lib/time";
 import {
+  AnnouncementCategoryBadge,
   AttendanceStatusBadge,
   RequestStatusBadge,
   RequestTypeBadge,
 } from "./StatusBadge";
 
 interface HrdAdminSectionProps {
+  currentUserId: number;
   settings: CompanySettings | null;
   onUpdated: () => void;
 }
 
-export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
+export function HrdAdminSection({
+  currentUserId,
+  settings,
+  onUpdated,
+}: HrdAdminSectionProps) {
   const [activeTab, setActiveTab] = useState<
-    "approvals" | "attendance" | "employees"
+    "approvals" | "attendance" | "employees" | "announcements"
   >("approvals");
 
   // Approvals state
@@ -59,7 +73,7 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
   const [loadingAtt, setLoadingAtt] = useState(false);
   const [previewAtt, setPreviewAtt] = useState<AttendanceRecord | null>(null);
 
-  // Employees & settings state
+  // Employees state
   const [employees, setEmployees] = useState<UserProfile[]>([]);
   const [loadingEmp, setLoadingEmp] = useState(false);
   const [showAddEmp, setShowAddEmp] = useState(false);
@@ -72,6 +86,34 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
     department: "",
     position: "",
     annual_leave_quota: 12,
+  });
+  const [editingEmp, setEditingEmp] = useState<UserProfile | null>(null);
+  const [editEmpForm, setEditEmpForm] = useState({
+    employee_code: "",
+    name: "",
+    email: "",
+    role: "employee",
+    department: "",
+    position: "",
+    annual_leave_quota: 12,
+    annual_leave_used: 0,
+  });
+  const [resetPwEmp, setResetPwEmp] = useState<UserProfile | null>(null);
+  const [resetPwValue, setResetPwValue] = useState("");
+
+  // Announcements state
+  const [announcements, setAnnouncements] = useState<AnnouncementRecord[]>([]);
+  const [loadingAnn, setLoadingAnn] = useState(false);
+  const [annForm, setAnnForm] = useState<{
+    title: string;
+    content: string;
+    category: AnnouncementCategory;
+    is_pinned: boolean;
+  }>({
+    title: "",
+    content: "",
+    category: "info",
+    is_pinned: false,
   });
 
   // Settings form
@@ -152,11 +194,32 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
     }
   }, []);
 
+  const loadAnnouncements = useCallback(async () => {
+    setLoadingAnn(true);
+    try {
+      const res = await fetch("/api/announcements");
+      if (res.ok) {
+        const data = await res.json();
+        setAnnouncements(data.announcements || []);
+      }
+    } finally {
+      setLoadingAnn(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (activeTab === "approvals") loadRequests();
     if (activeTab === "attendance") loadAttendance(month);
     if (activeTab === "employees") loadEmployees();
-  }, [activeTab, month, loadRequests, loadAttendance, loadEmployees]);
+    if (activeTab === "announcements") loadAnnouncements();
+  }, [
+    activeTab,
+    month,
+    loadRequests,
+    loadAttendance,
+    loadEmployees,
+    loadAnnouncements,
+  ]);
 
   async function handleReview(action: "approve" | "reject") {
     if (!reviewTarget) return;
@@ -216,6 +279,137 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
     });
     await loadEmployees();
     onUpdated();
+  }
+
+  function openEditEmployee(emp: UserProfile) {
+    setEditingEmp(emp);
+    setEditEmpForm({
+      employee_code: emp.employee_code,
+      name: emp.name,
+      email: emp.email,
+      role: emp.role,
+      department: emp.department,
+      position: emp.position,
+      annual_leave_quota: emp.annual_leave_quota,
+      annual_leave_used: emp.annual_leave_used,
+    });
+  }
+
+  async function handleUpdateEmployee(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingEmp) return;
+    setFeedback(null);
+    const res = await fetch(`/api/employees/${editingEmp.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(editEmpForm),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setFeedback({
+        type: "error",
+        text: data.error || "Gagal memperbarui karyawan.",
+      });
+      return;
+    }
+    setFeedback({ type: "success", text: data.message });
+    setEditingEmp(null);
+    await loadEmployees();
+    onUpdated();
+  }
+
+  async function handleToggleActive(emp: UserProfile) {
+    setFeedback(null);
+    const res = await fetch(`/api/employees/${emp.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "toggle_active",
+        is_active: !emp.is_active,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setFeedback({
+        type: "error",
+        text: data.error || "Gagal mengubah status karyawan.",
+      });
+      return;
+    }
+    setFeedback({ type: "success", text: data.message });
+    await loadEmployees();
+    onUpdated();
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!resetPwEmp) return;
+    setFeedback(null);
+    const res = await fetch(`/api/employees/${resetPwEmp.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "reset_password",
+        new_password: resetPwValue,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setFeedback({
+        type: "error",
+        text: data.error || "Gagal mereset password.",
+      });
+      return;
+    }
+    setFeedback({
+      type: "success",
+      text: `Password ${resetPwEmp.name} berhasil direset.`,
+    });
+    setResetPwEmp(null);
+    setResetPwValue("");
+  }
+
+  async function handleCreateAnnouncement(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+    const res = await fetch("/api/announcements", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(annForm),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setFeedback({
+        type: "error",
+        text: data.error || "Gagal membuat pengumuman.",
+      });
+      return;
+    }
+    setFeedback({ type: "success", text: data.message });
+    setAnnForm({ title: "", content: "", category: "info", is_pinned: false });
+    await loadAnnouncements();
+    onUpdated();
+  }
+
+  async function handleTogglePin(ann: AnnouncementRecord) {
+    const res = await fetch(`/api/announcements/${ann.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_pinned: !ann.is_pinned }),
+    });
+    if (res.ok) {
+      await loadAnnouncements();
+      onUpdated();
+    }
+  }
+
+  async function handleDeleteAnnouncement(id: number) {
+    const res = await fetch(`/api/announcements/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setFeedback({ type: "success", text: "Pengumuman berhasil dihapus." });
+      await loadAnnouncements();
+      onUpdated();
+    }
   }
 
   async function handleSaveSettings(e: React.FormEvent) {
@@ -325,7 +519,7 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
           }`}
         >
           <MapPin className="w-4 h-4" />
-          Rekap Absensi Karyawan
+          Rekap Absensi
         </button>
         <button
           type="button"
@@ -340,7 +534,22 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
           }`}
         >
           <Users className="w-4 h-4" />
-          Karyawan &amp; Pengaturan Kantor
+          Karyawan &amp; Kantor
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("announcements");
+            setFeedback(null);
+          }}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+            activeTab === "announcements"
+              ? "bg-indigo-600 text-white shadow-sm"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <Megaphone className="w-4 h-4" />
+          Pengumuman
         </button>
       </div>
 
@@ -367,10 +576,10 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
           <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Daftar Pengajuan Cuti, Sakit &amp; Izin Karyawan
+                Daftar Pengajuan Leave, Lembur &amp; Koreksi Absensi
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Tinjau alasan, lampiran surat dokter, lalu setujui atau tolak.
+                Tinjau alasan &amp; lampiran karyawan, lalu setujui atau tolak.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -386,6 +595,8 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                 <option value="izin_datang_terlambat">
                   Izin Datang Terlambat
                 </option>
+                <option value="lembur">Lembur (Overtime)</option>
+                <option value="koreksi_absensi">Koreksi Absensi</option>
               </select>
               <select
                 value={statusFilter}
@@ -461,9 +672,13 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                             : ""}
                         </p>
                         <p className="text-slate-500 mt-0.5">
-                          {req.requested_time
-                            ? `Pukul ${req.requested_time} WIB`
-                            : `${req.total_days} hari`}
+                          {req.request_type === "lembur"
+                            ? `${req.requested_time} – ${req.end_time} WIB (${req.duration_hours ?? 0} jam)`
+                            : req.request_type === "koreksi_absensi"
+                              ? `${req.requested_time ? `Masuk ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Pulang ${req.end_time}` : ""} WIB`
+                              : req.requested_time
+                                ? `Pukul ${req.requested_time} WIB`
+                                : `${req.total_days} hari`}
                         </p>
                       </td>
                       <td className="py-3.5 px-4 max-w-xs">
@@ -641,14 +856,15 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
       {activeTab === "employees" && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
           {/* Employee Directory */}
-          <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-3">
+          <div className="xl:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Daftar Karyawan &amp; Kuota Cuti
+                  Manajemen Karyawan &amp; Kuota Cuti
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Kelola akun karyawan yang dapat login ke portal HRD.
+                  Tambah, edit profil, reset password, atau nonaktifkan akun
+                  karyawan.
                 </p>
               </div>
               <button
@@ -711,7 +927,7 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                   />
                   <input
                     required
-                    placeholder="Departemen (cth: Marketing)"
+                    placeholder="Departemen (cth: Operasional)"
                     value={empForm.department}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, department: e.target.value })
@@ -720,7 +936,7 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                   />
                   <input
                     required
-                    placeholder="Jabatan (cth: Digital Marketer)"
+                    placeholder="Jabatan (cth: Front Office)"
                     value={empForm.position}
                     onChange={(e) =>
                       setEmpForm({ ...empForm, position: e.target.value })
@@ -774,17 +990,18 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
-                    <th className="py-3 px-5">Karyawan</th>
-                    <th className="py-3 px-4">Jabatan</th>
-                    <th className="py-3 px-4">Role</th>
-                    <th className="py-3 px-4 text-right">Sisa Cuti</th>
+                    <th className="py-3 px-4">Karyawan</th>
+                    <th className="py-3 px-3">Jabatan</th>
+                    <th className="py-3 px-3">Status</th>
+                    <th className="py-3 px-3">Sisa Cuti</th>
+                    <th className="py-3 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
                   {loadingEmp ? (
                     <tr>
                       <td
-                        colSpan={4}
+                        colSpan={5}
                         className="py-8 text-center text-slate-400"
                       >
                         Memuat data karyawan...
@@ -792,38 +1009,91 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                     </tr>
                   ) : (
                     employees.map((emp) => (
-                      <tr key={emp.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-5">
-                          <p className="font-bold text-slate-900 text-xs">
-                            {emp.name}
-                          </p>
+                      <tr
+                        key={emp.id}
+                        className={`hover:bg-slate-50/70 ${
+                          !emp.is_active ? "opacity-60 bg-slate-50/40" : ""
+                        }`}
+                      >
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2">
+                            <p className="font-bold text-slate-900 text-xs">
+                              {emp.name}
+                            </p>
+                            {emp.role === "hrd" && (
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                                HRD
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-slate-500">
                             {emp.employee_code} • {emp.email}
                           </p>
                         </td>
-                        <td className="py-3 px-4 text-xs text-slate-700">
+                        <td className="py-3 px-3 text-xs text-slate-700">
                           <p className="font-semibold">{emp.position}</p>
                           <p className="text-[11px] text-slate-500">
                             {emp.department}
                           </p>
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-3">
                           <span
                             className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                              emp.role === "hrd"
-                                ? "bg-indigo-50 text-indigo-700"
-                                : "bg-slate-100 text-slate-700"
+                              emp.is_active
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-rose-50 text-rose-700"
                             }`}
                           >
-                            {emp.role === "hrd" ? "Admin HRD" : "Karyawan"}
+                            {emp.is_active ? "Aktif" : "Nonaktif"}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right text-xs font-bold text-slate-800 whitespace-nowrap">
+                        <td className="py-3 px-3 text-xs font-bold text-slate-800 whitespace-nowrap">
                           {Math.max(
                             0,
                             emp.annual_leave_quota - emp.annual_leave_used
                           )}{" "}
-                          / {emp.annual_leave_quota} hari
+                          / {emp.annual_leave_quota} hr
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              title="Edit Karyawan"
+                              onClick={() => openEditEmployee(emp)}
+                              className="p-1.5 rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Reset Password"
+                              onClick={() => {
+                                setResetPwEmp(emp);
+                                setResetPwValue("");
+                              }}
+                              className="p-1.5 rounded-lg text-amber-700 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                            </button>
+                            {emp.id !== currentUserId && (
+                              <button
+                                type="button"
+                                title={
+                                  emp.is_active
+                                    ? "Nonaktifkan Akun"
+                                    : "Aktifkan Kembali"
+                                }
+                                onClick={() => handleToggleActive(emp)}
+                                className={`p-1.5 rounded-lg cursor-pointer ${
+                                  emp.is_active
+                                    ? "text-rose-600 bg-rose-50 hover:bg-rose-100"
+                                    : "text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
+                                }`}
+                              >
+                                <Power className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -834,7 +1104,7 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
           </div>
 
           {/* Company & Office GPS Settings */}
-          <div className="xl:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+          <div className="xl:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
             <div className="flex items-center gap-2.5 mb-5">
               <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
                 <Settings className="w-4 h-4" />
@@ -885,7 +1155,7 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Latitude Kantor
+                    Latitude
                   </label>
                   <input
                     value={settingsForm.office_lat}
@@ -900,7 +1170,7 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Longitude Kantor
+                    Longitude
                   </label>
                   <input
                     value={settingsForm.office_lng}
@@ -921,10 +1191,10 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                 className="w-full py-2 px-3 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <LocateFixed className="w-3.5 h-3.5" />
-                Gunakan Koordinat GPS Saya Saat Ini
+                Gunakan Koordinat GPS Saya
               </button>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Radius (m)
@@ -938,12 +1208,12 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                         office_radius_m: e.target.value,
                       })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Jam Masuk
+                    Masuk
                   </label>
                   <input
                     type="time"
@@ -954,12 +1224,12 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                         work_start_time: e.target.value,
                       })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Jam Pulang
+                    Pulang
                   </label>
                   <input
                     type="time"
@@ -970,7 +1240,7 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                         work_end_time: e.target.value,
                       })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs"
                   />
                 </div>
               </div>
@@ -1001,6 +1271,175 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                 Simpan Pengaturan Kantor
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: ANNOUNCEMENTS */}
+      {activeTab === "announcements" && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+          <div className="xl:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+            <div className="flex items-center gap-2.5 mb-5">
+              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <Megaphone className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Buat Pengumuman Baru
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Akan langsung tampil di halaman Beranda seluruh karyawan
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleCreateAnnouncement} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Judul Pengumuman
+                </label>
+                <input
+                  required
+                  minLength={3}
+                  maxLength={180}
+                  placeholder="Contoh: Jadwal Libur & Cuti Bersama Akhir Tahun"
+                  value={annForm.title}
+                  onChange={(e) =>
+                    setAnnForm({ ...annForm, title: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Kategori
+                </label>
+                <select
+                  value={annForm.category}
+                  onChange={(e) =>
+                    setAnnForm({
+                      ...annForm,
+                      category: e.target.value as AnnouncementCategory,
+                    })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  <option value="info">Informasi Umum</option>
+                  <option value="penting">Penting / Mendesak</option>
+                  <option value="acara">Agenda / Acara Perusahaan</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Isi Pengumuman
+                </label>
+                <textarea
+                  required
+                  minLength={5}
+                  rows={5}
+                  placeholder="Tulis informasi lengkap untuk karyawan..."
+                  value={annForm.content}
+                  onChange={(e) =>
+                    setAnnForm({ ...annForm, content: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                />
+              </div>
+
+              <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={annForm.is_pinned}
+                  onChange={(e) =>
+                    setAnnForm({ ...annForm, is_pinned: e.target.checked })
+                  }
+                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                Sematkan di bagian paling atas Beranda (Pin)
+              </label>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+              >
+                Publikasikan Pengumuman
+              </button>
+            </form>
+          </div>
+
+          <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div className="p-5 sm:p-6 border-b border-slate-100">
+              <h3 className="text-base font-bold text-slate-900">
+                Daftar Pengumuman Aktif
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Sematkan pengumuman penting atau hapus pengumuman lama.
+              </p>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {loadingAnn ? (
+                <div className="p-8 text-center text-sm text-slate-400">
+                  Memuat pengumuman...
+                </div>
+              ) : announcements.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-400">
+                  Belum ada pengumuman yang dipublikasikan.
+                </div>
+              ) : (
+                announcements.map((ann) => (
+                  <div
+                    key={ann.id}
+                    className="p-5 hover:bg-slate-50/70 transition flex items-start justify-between gap-4"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        <AnnouncementCategoryBadge category={ann.category} />
+                        {ann.is_pinned && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                            <Pin className="w-3 h-3" />
+                            Disematkan
+                          </span>
+                        )}
+                        <span className="text-[11px] text-slate-400">
+                          {formatDateID(ann.created_at)} •{" "}
+                          {ann.author_name || "HRD"}
+                        </span>
+                      </div>
+                      <h4 className="font-bold text-slate-900 text-sm">
+                        {ann.title}
+                      </h4>
+                      <p className="text-xs text-slate-600 mt-1 whitespace-pre-wrap leading-relaxed">
+                        {ann.content}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        title={ann.is_pinned ? "Lepas Semat" : "Sematkan"}
+                        onClick={() => handleTogglePin(ann)}
+                        className={`p-2 rounded-lg cursor-pointer ${
+                          ann.is_pinned
+                            ? "bg-amber-100 text-amber-700"
+                            : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                        }`}
+                      >
+                        <Pin className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Hapus Pengumuman"
+                        onClick={() => handleDeleteAnnouncement(ann.id)}
+                        className="p-2 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -1049,15 +1488,34 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                 </div>
                 <div>
                   <p className="text-slate-500">
-                    {reviewTarget.requested_time ? "Jam Izin" : "Durasi"}
+                    {reviewTarget.request_type === "lembur"
+                      ? "Jam & Durasi Lembur"
+                      : reviewTarget.request_type === "koreksi_absensi"
+                        ? "Jam Koreksi"
+                        : reviewTarget.requested_time
+                          ? "Jam Izin"
+                          : "Durasi"}
                   </p>
                   <p className="font-bold text-slate-900 mt-0.5">
-                    {reviewTarget.requested_time
-                      ? `${reviewTarget.requested_time} WIB`
-                      : `${reviewTarget.total_days} Hari`}
+                    {reviewTarget.request_type === "lembur"
+                      ? `${reviewTarget.requested_time} – ${reviewTarget.end_time} WIB (${reviewTarget.duration_hours ?? 0} jam)`
+                      : reviewTarget.request_type === "koreksi_absensi"
+                        ? `${reviewTarget.requested_time ? `Masuk ${reviewTarget.requested_time}` : ""}${reviewTarget.requested_time && reviewTarget.end_time ? " • " : ""}${reviewTarget.end_time ? `Pulang ${reviewTarget.end_time}` : ""} WIB`
+                        : reviewTarget.requested_time
+                          ? `${reviewTarget.requested_time} WIB`
+                          : `${reviewTarget.total_days} Hari`}
                   </p>
                 </div>
               </div>
+
+              {reviewTarget.request_type === "koreksi_absensi" &&
+                reviewTarget.status === "pending" && (
+                  <div className="rounded-xl bg-teal-50 border border-teal-200 p-3 text-xs text-teal-800">
+                    Menyetujui pengajuan ini akan otomatis memperbarui data
+                    kehadiran karyawan pada tanggal{" "}
+                    <strong>{formatDateID(reviewTarget.start_date)}</strong>.
+                  </div>
+                )}
 
               <div>
                 <p className="text-xs font-bold text-slate-500 uppercase mb-1">
@@ -1129,6 +1587,232 @@ export function HrdAdminSection({ settings, onUpdated }: HrdAdminSectionProps) {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT EMPLOYEE MODAL */}
+      {editingEmp && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h4 className="font-bold text-slate-900">
+                Edit Data Karyawan — {editingEmp.name}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setEditingEmp(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleUpdateEmployee} className="p-6 space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    NIP
+                  </label>
+                  <input
+                    required
+                    value={editEmpForm.employee_code}
+                    onChange={(e) =>
+                      setEditEmpForm({
+                        ...editEmpForm,
+                        employee_code: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    required
+                    value={editEmpForm.name}
+                    onChange={(e) =>
+                      setEditEmpForm({ ...editEmpForm, name: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Email Perusahaan
+                  </label>
+                  <input
+                    required
+                    type="email"
+                    value={editEmpForm.email}
+                    onChange={(e) =>
+                      setEditEmpForm({ ...editEmpForm, email: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Departemen
+                  </label>
+                  <input
+                    required
+                    value={editEmpForm.department}
+                    onChange={(e) =>
+                      setEditEmpForm({
+                        ...editEmpForm,
+                        department: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Jabatan
+                  </label>
+                  <input
+                    required
+                    value={editEmpForm.position}
+                    onChange={(e) =>
+                      setEditEmpForm({
+                        ...editEmpForm,
+                        position: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Role Akses
+                  </label>
+                  <select
+                    value={editEmpForm.role}
+                    disabled={editingEmp.id === currentUserId}
+                    onChange={(e) =>
+                      setEditEmpForm({ ...editEmpForm, role: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white disabled:bg-slate-100"
+                  >
+                    <option value="employee">Karyawan</option>
+                    <option value="hrd">Admin HRD</option>
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Kuota Cuti
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={editEmpForm.annual_leave_quota}
+                      onChange={(e) =>
+                        setEditEmpForm({
+                          ...editEmpForm,
+                          annual_leave_quota: Number(e.target.value),
+                        })
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Terpakai
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={editEmpForm.annual_leave_used}
+                      onChange={(e) =>
+                        setEditEmpForm({
+                          ...editEmpForm,
+                          annual_leave_used: Number(e.target.value),
+                        })
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingEmp(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* RESET PASSWORD MODAL */}
+      {resetPwEmp && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h4 className="font-bold text-slate-900">
+                Reset Password Karyawan
+              </h4>
+              <button
+                type="button"
+                onClick={() => setResetPwEmp(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleResetPassword} className="p-6 space-y-4">
+              <p className="text-xs text-slate-600">
+                Masukkan password baru untuk{" "}
+                <strong>
+                  {resetPwEmp.name} ({resetPwEmp.email})
+                </strong>
+                .
+              </p>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Password Baru (min. 6 karakter)
+                </label>
+                <input
+                  required
+                  type="password"
+                  minLength={6}
+                  value={resetPwValue}
+                  onChange={(e) => setResetPwValue(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResetPwEmp(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Reset Password
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

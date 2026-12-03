@@ -8,18 +8,26 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  FileEdit,
+  Megaphone,
+  Pin,
   ShieldCheck,
   Stethoscope,
+  Timer,
   Users,
 } from "lucide-react";
 import type {
+  AnnouncementRecord,
   AttendanceRecord,
   CompanySettings,
   RequestType,
   UserProfile,
 } from "@/lib/types";
-import { formatFullDateID, formatTimeWIB } from "@/lib/time";
-import { AttendanceStatusBadge } from "./StatusBadge";
+import { formatDateID, formatFullDateID, formatTimeWIB } from "@/lib/time";
+import {
+  AnnouncementCategoryBadge,
+  AttendanceStatusBadge,
+} from "./StatusBadge";
 
 export type PortalTab = "dashboard" | "attendance" | "leave" | "hrd";
 
@@ -27,6 +35,7 @@ interface DashboardHomeProps {
   user: UserProfile;
   settings: CompanySettings | null;
   todayAttendance: AttendanceRecord | null;
+  announcements: AnnouncementRecord[];
   summary: {
     myPendingRequests: number;
     monthAttendance: {
@@ -47,6 +56,7 @@ export function DashboardHome({
   user,
   settings,
   todayAttendance,
+  announcements,
   summary,
   onNavigate,
 }: DashboardHomeProps) {
@@ -217,6 +227,70 @@ export function DashboardHome({
         </div>
       </div>
 
+      {/* Company Announcements Board */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <Megaphone className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Pengumuman Perusahaan
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Informasi terbaru dari Manajemen &amp; HRD
+              </p>
+            </div>
+          </div>
+          {user.role === "hrd" && (
+            <button
+              type="button"
+              onClick={() => onNavigate("hrd")}
+              className="text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+            >
+              Kelola Pengumuman →
+            </button>
+          )}
+        </div>
+
+        {announcements.length === 0 ? (
+          <div className="p-6 text-center text-xs text-slate-400">
+            Belum ada pengumuman perusahaan saat ini.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {announcements.map((ann) => (
+              <div
+                key={ann.id}
+                className={`p-5 ${
+                  ann.is_pinned ? "bg-indigo-50/30" : "bg-white"
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                  <AnnouncementCategoryBadge category={ann.category} />
+                  {ann.is_pinned && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                      <Pin className="w-3 h-3" />
+                      Disematkan
+                    </span>
+                  )}
+                  <span className="text-[11px] text-slate-400">
+                    {formatDateID(ann.created_at)} • {ann.author_name || "HRD"}
+                  </span>
+                </div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {ann.title}
+                </h3>
+                <p className="text-xs text-slate-600 mt-1 whitespace-pre-wrap leading-relaxed">
+                  {ann.content}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* HRD Admin Quick Overview Banner */}
       {user.role === "hrd" && summary.hrd && (
         <div className="bg-slate-900 text-white rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -261,19 +335,18 @@ export function DashboardHome({
         <h2 className="text-base font-bold text-slate-900 mb-3.5">
           Layanan Mandiri Karyawan
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <button
             type="button"
             onClick={() => onNavigate("attendance")}
             className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3.5 group-hover:scale-105 transition">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
               <Camera className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-slate-900 text-sm">Absensi Online</h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Clock-in &amp; clock-out dengan deteksi GPS dan verifikasi foto
-              kamera.
+              Clock-in &amp; clock-out dengan deteksi GPS dan foto kamera.
             </p>
           </button>
 
@@ -282,12 +355,12 @@ export function DashboardHome({
             onClick={() => onNavigate("leave", "cuti")}
             className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3.5 group-hover:scale-105 transition">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
               <Calendar className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-slate-900 text-sm">Pengajuan Cuti</h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Ajukan cuti tahunan, menikah, melahirkan, atau keperluan penting.
+              Cuti tahunan, menikah, melahirkan, atau keperluan penting.
             </p>
           </button>
 
@@ -296,14 +369,14 @@ export function DashboardHome({
             onClick={() => onNavigate("leave", "sakit")}
             className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-3.5 group-hover:scale-105 transition">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
               <Stethoscope className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-slate-900 text-sm">
               Pengajuan Sakit
             </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Laporkan izin sakit dan lampirkan surat keterangan dokter.
+              Laporkan izin sakit dan unggah surat keterangan dokter.
             </p>
           </button>
 
@@ -312,7 +385,7 @@ export function DashboardHome({
             onClick={() => onNavigate("leave", "izin_pulang_cepat")}
             className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3.5 group-hover:scale-105 transition">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
               <Clock className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-slate-900 text-sm">
@@ -320,6 +393,38 @@ export function DashboardHome({
             </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
               Form resmi untuk izin pulang lebih awal atau datang terlambat.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("leave", "lembur")}
+            className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
+              <Timer className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm">
+              Pengajuan Lembur
+            </h3>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              Ajukan jadwal lembur dengan perhitungan jam otomatis.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("leave", "koreksi_absensi")}
+            className="group bg-white hover:border-indigo-300 rounded-2xl border border-slate-200/80 shadow-sm p-5 text-left transition cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center mb-3 group-hover:scale-105 transition">
+              <FileEdit className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm">
+              Koreksi Absensi
+            </h3>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              Perbaiki jam masuk/pulang karena lupa absen atau kendala GPS.
             </p>
           </button>
         </div>

@@ -7,10 +7,12 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  FileEdit,
   FileText,
   Paperclip,
   Send,
   Stethoscope,
+  Timer,
   Trash2,
   Upload,
   X,
@@ -21,6 +23,7 @@ import {
   calculateInclusiveDays,
   formatDateID,
   getJakartaDateString,
+  timeToMinutes,
 } from "@/lib/time";
 import { RequestStatusBadge, RequestTypeBadge } from "./StatusBadge";
 
@@ -55,6 +58,17 @@ const LEAVE_TYPE_OPTIONS: Array<{
     label: "Izin Datang Terlambat",
     description: "Tiba di kantor melewati jam masuk standar",
   },
+  {
+    value: "lembur",
+    label: "Pengajuan Lembur (Overtime)",
+    description: "Ajukan jam kerja lembur di luar jam kerja normal",
+  },
+  {
+    value: "koreksi_absensi",
+    label: "Koreksi Absensi",
+    description:
+      "Perbaiki jam masuk/pulang karena lupa absen atau kendala perangkat/GPS",
+  },
 ];
 
 const CATEGORIES_BY_TYPE: Record<RequestType, string[]> = {
@@ -79,7 +93,28 @@ const CATEGORIES_BY_TYPE: Record<RequestType, string[]> = {
     "Keperluan Pribadi Mendesak",
     "Tugas / Dinas Luar",
   ],
+  lembur: [
+    "Lembur Hari Kerja",
+    "Lembur Akhir Pekan / Libur",
+    "Proyek / Deadline Mendesak",
+    "Maintenance / Operasional Khusus",
+  ],
+  koreksi_absensi: [
+    "Lupa Absen Pulang",
+    "Lupa Absen Masuk",
+    "Lupa Absen Masuk & Pulang",
+    "Kendala GPS / Sinyal",
+    "Kendala Aplikasi / Perangkat",
+  ],
 };
+
+function computeHours(startHHMM: string, endHHMM: string): number {
+  if (!startHHMM || !endHHMM) return 0;
+  const s = timeToMinutes(startHHMM);
+  let e = timeToMinutes(endHHMM);
+  if (e <= s) e += 24 * 60;
+  return Math.round(((e - s) / 60) * 100) / 100;
+}
 
 export function RequestFormSection({
   initialType = "cuti",
@@ -94,9 +129,8 @@ export function RequestFormSection({
   );
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
-  const [requestedTime, setRequestedTime] = useState(
-    initialType === "izin_datang_terlambat" ? "09:30" : "15:00"
-  );
+  const [requestedTime, setRequestedTime] = useState("15:00");
+  const [endTime, setEndTime] = useState("19:30");
   const [reason, setReason] = useState("");
   const [attachmentName, setAttachmentName] = useState<string | null>(null);
   const [attachmentData, setAttachmentData] = useState<string | null>(null);
@@ -115,19 +149,30 @@ export function RequestFormSection({
     data: string;
   } | null>(null);
 
-  // Sync when navigated from a Dashboard shortcut card
-  useEffect(() => {
-    setRequestType(initialType);
-    setSubCategory(CATEGORIES_BY_TYPE[initialType][0]);
-    if (initialType === "izin_pulang_cepat") setRequestedTime("15:00");
-    if (initialType === "izin_datang_terlambat") setRequestedTime("09:30");
-  }, [initialType]);
-
-  function handleRequestTypeChange(nextType: RequestType) {
+  const applyDefaultsForType = useCallback((nextType: RequestType) => {
     setRequestType(nextType);
     setSubCategory(CATEGORIES_BY_TYPE[nextType][0]);
-    if (nextType === "izin_pulang_cepat") setRequestedTime("15:00");
-    if (nextType === "izin_datang_terlambat") setRequestedTime("09:30");
+    if (nextType === "izin_pulang_cepat") {
+      setRequestedTime("15:00");
+      setEndTime("");
+    } else if (nextType === "izin_datang_terlambat") {
+      setRequestedTime("09:30");
+      setEndTime("");
+    } else if (nextType === "lembur") {
+      setRequestedTime("17:30");
+      setEndTime("20:00");
+    } else if (nextType === "koreksi_absensi") {
+      setRequestedTime("08:00");
+      setEndTime("17:00");
+    }
+  }, []);
+
+  useEffect(() => {
+    applyDefaultsForType(initialType);
+  }, [initialType, applyDefaultsForType]);
+
+  function handleRequestTypeChange(nextType: RequestType) {
+    applyDefaultsForType(nextType);
     setFeedback(null);
   }
 
@@ -167,9 +212,12 @@ export function RequestFormSection({
     reader.readAsDataURL(file);
   }
 
+  const isMultiDay = requestType === "cuti" || requestType === "sakit";
   const isTimePermission =
     requestType === "izin_pulang_cepat" ||
     requestType === "izin_datang_terlambat";
+  const isOvertime = requestType === "lembur";
+  const isCorrection = requestType === "koreksi_absensi";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -184,8 +232,9 @@ export function RequestFormSection({
           request_type: requestType,
           sub_category: subCategory,
           start_date: startDate,
-          end_date: isTimePermission ? startDate : endDate,
-          requested_time: isTimePermission ? requestedTime : null,
+          end_date: isMultiDay ? endDate : startDate,
+          requested_time: isMultiDay ? null : requestedTime || null,
+          end_time: isOvertime || isCorrection ? endTime || null : null,
           reason,
           attachment_name: attachmentName,
           attachment_data: attachmentData,
@@ -236,9 +285,12 @@ export function RequestFormSection({
     }
   }
 
-  const calculatedDays = isTimePermission
-    ? 1
-    : calculateInclusiveDays(startDate, endDate);
+  const calculatedDays = isMultiDay
+    ? calculateInclusiveDays(startDate, endDate)
+    : 1;
+  const calculatedHours = isOvertime
+    ? computeHours(requestedTime, endTime)
+    : 0;
   const remainingAnnualLeave = Math.max(
     0,
     user.annual_leave_quota - user.annual_leave_used
@@ -257,6 +309,8 @@ export function RequestFormSection({
     sakit: { icon: Stethoscope, bg: "bg-rose-50 text-rose-600" },
     izin_pulang_cepat: { icon: Clock, bg: "bg-orange-50 text-orange-600" },
     izin_datang_terlambat: { icon: Clock, bg: "bg-sky-50 text-sky-600" },
+    lembur: { icon: Timer, bg: "bg-purple-50 text-purple-600" },
+    koreksi_absensi: { icon: FileEdit, bg: "bg-teal-50 text-teal-600" },
   };
   const HeaderIcon = headerIconConfig[requestType].icon;
 
@@ -268,7 +322,7 @@ export function RequestFormSection({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Unified Leave / Permission Form Card */}
+        {/* Unified Leave / Overtime / Correction Form Card */}
         <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
           <div className="flex items-start gap-3.5 mb-6">
             <div
@@ -278,7 +332,7 @@ export function RequestFormSection({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Form Permintaan Leave &amp; Izin
+                Form Permintaan Leave, Lembur &amp; Koreksi
               </h2>
               <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                 {selectedMeta.description}
@@ -308,7 +362,7 @@ export function RequestFormSection({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                  Tipe Permintaan (Leave Type)
+                  Tipe Permintaan
                 </label>
                 <select
                   value={requestType}
@@ -343,8 +397,53 @@ export function RequestFormSection({
               </div>
             </div>
 
-            {/* Dates or Date + Time */}
-            {isTimePermission ? (
+            {/* Dynamic Date / Time Inputs based on Type */}
+            {isMultiDay && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Tanggal Mulai
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={startDate}
+                      onChange={(e) => {
+                        setStartDate(e.target.value);
+                        if (e.target.value > endDate) {
+                          setEndDate(e.target.value);
+                        }
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Tanggal Selesai
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={startDate}
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 flex items-center justify-between text-xs">
+                  <span className="text-slate-600 font-medium">
+                    Total Durasi {REQUEST_TYPE_LABELS[requestType]}
+                  </span>
+                  <span className="font-bold text-indigo-700 text-sm">
+                    {calculatedDays} Hari
+                  </span>
+                </div>
+              </>
+            )}
+
+            {isTimePermission && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
@@ -376,50 +475,109 @@ export function RequestFormSection({
                   />
                 </div>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    Tanggal Mulai
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={startDate}
-                    onChange={(e) => {
-                      setStartDate(e.target.value);
-                      if (e.target.value > endDate) {
-                        setEndDate(e.target.value);
-                      }
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    Tanggal Selesai
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    min={startDate}
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
             )}
 
-            {!isTimePermission && (
-              <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 flex items-center justify-between text-xs">
-                <span className="text-slate-600 font-medium">
-                  Total Durasi {REQUEST_TYPE_LABELS[requestType]}
-                </span>
-                <span className="font-bold text-indigo-700 text-sm">
-                  {calculatedDays} Hari
-                </span>
-              </div>
+            {isOvertime && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Tanggal Lembur
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={startDate}
+                      onChange={(e) => {
+                        setStartDate(e.target.value);
+                        setEndDate(e.target.value);
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Jam Mulai (WIB)
+                    </label>
+                    <input
+                      type="time"
+                      required
+                      value={requestedTime}
+                      onChange={(e) => setRequestedTime(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Jam Selesai (WIB)
+                    </label>
+                    <input
+                      type="time"
+                      required
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                </div>
+                <div className="rounded-xl bg-purple-50/70 border border-purple-200 px-4 py-2.5 flex items-center justify-between text-xs">
+                  <span className="text-purple-800 font-medium">
+                    Estimasi Durasi Lembur
+                  </span>
+                  <span className="font-bold text-purple-900 text-sm">
+                    {calculatedHours} Jam
+                  </span>
+                </div>
+              </>
+            )}
+
+            {isCorrection && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Tanggal Absensi
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={startDate}
+                      onChange={(e) => {
+                        setStartDate(e.target.value);
+                        setEndDate(e.target.value);
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Jam Masuk (Opsional)
+                    </label>
+                    <input
+                      type="time"
+                      value={requestedTime}
+                      onChange={(e) => setRequestedTime(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Jam Pulang (Opsional)
+                    </label>
+                    <input
+                      type="time"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-teal-700 bg-teal-50 border border-teal-200 rounded-xl px-3.5 py-2">
+                  Kosongkan salah satu jam jika hanya ingin mengoreksi Jam Masuk
+                  atau Jam Pulang saja. Setelah disetujui HRD, data absensi Anda
+                  pada tanggal tersebut akan otomatis diperbarui.
+                </p>
+              </>
             )}
 
             {/* Reason */}
@@ -427,7 +585,9 @@ export function RequestFormSection({
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                 {requestType === "sakit"
                   ? "Keterangan Keluhan / Kondisi Kesehatan"
-                  : "Alasan & Keterangan Lengkap"}
+                  : isOvertime
+                    ? "Rincian Pekerjaan Lembur"
+                    : "Alasan & Keterangan Lengkap"}
               </label>
               <textarea
                 rows={4}
@@ -440,9 +600,13 @@ export function RequestFormSection({
                     ? "Jelaskan rencana cuti dan informasi delegasi/handover pekerjaan..."
                     : requestType === "sakit"
                       ? "Jelaskan keluhan kesehatan atau saran istirahat dari dokter..."
-                      : requestType === "izin_pulang_cepat"
-                        ? "Jelaskan keperluan pulang lebih awal dan status pekerjaan hari ini..."
-                        : "Jelaskan alasan datang terlambat dan estimasi waktu tiba..."
+                      : isOvertime
+                        ? "Jelaskan pekerjaan / target yang dikerjakan saat lembur..."
+                        : isCorrection
+                          ? "Jelaskan kendala yang terjadi (mis. lupa klik absen pulang setelah shift selesai)..."
+                          : requestType === "izin_pulang_cepat"
+                            ? "Jelaskan keperluan pulang lebih awal dan status pekerjaan hari ini..."
+                            : "Jelaskan alasan datang terlambat dan estimasi waktu tiba..."
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
               />
@@ -453,7 +617,9 @@ export function RequestFormSection({
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                 {requestType === "sakit"
                   ? "Lampiran Surat Keterangan Dokter (Opsional, maks. 2 MB)"
-                  : "Dokumen Pendukung (Opsional, maks. 2 MB)"}
+                  : isCorrection
+                    ? "Bukti Pendukung / Screenshot (Opsional, maks. 2 MB)"
+                    : "Dokumen Pendukung (Opsional, maks. 2 MB)"}
               </label>
               {attachmentName ? (
                 <div className="flex items-center justify-between p-3 rounded-xl bg-indigo-50 border border-indigo-200">
@@ -573,10 +739,6 @@ export function RequestFormSection({
                 <li>
                   • Pengajuan sakit tidak mengurangi saldo cuti tahunan Anda.
                 </li>
-                <li>
-                  • Foto surat dokter dapat diunggah langsung dari kamera ponsel
-                  atau file PDF.
-                </li>
               </ul>
             )}
             {requestType === "izin_pulang_cepat" && (
@@ -603,6 +765,31 @@ export function RequestFormSection({
                 </li>
               </ul>
             )}
+            {requestType === "lembur" && (
+              <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+                <li>
+                  • Ajukan lembur sesuai instruksi atau persetujuan atasan /
+                  kebutuhan operasional.
+                </li>
+                <li>
+                  • Tuliskan rincian pekerjaan yang diselesaikan agar HRD dapat
+                  memverifikasi durasi lembur dengan cepat.
+                </li>
+              </ul>
+            )}
+            {requestType === "koreksi_absensi" && (
+              <ul className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+                <li>
+                  • Gunakan form ini apabila Anda lupa absen masuk/pulang atau
+                  mengalami kendala teknis.
+                </li>
+                <li>
+                  • Saat HRD menyetujui pengajuan, sistem akan{" "}
+                  <strong>otomatis memperbarui catatan absensi</strong> pada
+                  tanggal yang diajukan.
+                </li>
+              </ul>
+            )}
           </div>
         </div>
       </div>
@@ -612,11 +799,11 @@ export function RequestFormSection({
         <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-slate-900">
-              Riwayat Permintaan Leave &amp; Izin Saya
+              Riwayat Permintaan Leave, Lembur &amp; Koreksi
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Pantau status persetujuan cuti, sakit, pulang cepat, dan datang
-              terlambat di satu tempat
+              Pantau seluruh pengajuan cuti, sakit, izin, lembur, dan koreksi
+              absensi Anda
             </p>
           </div>
           <select
@@ -677,9 +864,13 @@ export function RequestFormSection({
                           : ""}
                       </p>
                       <p className="text-slate-500 mt-0.5">
-                        {req.requested_time
-                          ? `Pukul ${req.requested_time} WIB`
-                          : `${req.total_days} hari`}
+                        {req.request_type === "lembur"
+                          ? `${req.requested_time} – ${req.end_time} WIB (${req.duration_hours ?? 0} jam)`
+                          : req.request_type === "koreksi_absensi"
+                            ? `${req.requested_time ? `Masuk ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Pulang ${req.end_time}` : ""} WIB`
+                            : req.requested_time
+                              ? `Pukul ${req.requested_time} WIB`
+                              : `${req.total_days} hari`}
                       </p>
                     </td>
                     <td className="py-3.5 px-4 max-w-xs">

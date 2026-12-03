@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
+import { timeToMinutes } from "@/lib/time";
+import type { CompanySettings } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +33,12 @@ export async function PATCH(
     const sql = getSql();
 
     const rows = await sql`
-      SELECT * FROM hr_requests WHERE id = ${requestId} LIMIT 1
+      SELECT
+        *,
+        TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date_str
+      FROM hr_requests
+      WHERE id = ${requestId}
+      LIMIT 1
     `;
     if (rows.length === 0) {
       return NextResponse.json(
@@ -45,7 +52,11 @@ export async function PATCH(
       user_id: number;
       request_type: string;
       sub_category: string | null;
+      start_date_str: string;
       total_days: number;
+      requested_time: string | null;
+      end_time: string | null;
+      reason: string;
       status: string;
     };
 
@@ -110,10 +121,81 @@ export async function PATCH(
         `;
       }
 
+      // Automatically apply corrected clock-in / clock-out to attendances table when Koreksi Absensi is approved
+      if (action === "approve" && existing.request_type === "koreksi_absensi") {
+        const settingsRows = await sql`SELECT * FROM company_settings WHERE id = 1 LIMIT 1`;
+        const settings = settingsRows[0] as unknown as CompanySettings | undefined;
+        const startMinutes = timeToMinutes(settings?.work_start_time || "08:00");
+        const tolerance = Number(settings?.late_tolerance_minutes ?? 15);
+        const endMinutes = timeToMinutes(settings?.work_end_time || "17:00");
+
+        const clockInIso = existing.requested_time
+          ? `${existing.start_date_str}T${existing.requested_time}:00+07:00`
+          : null;
+        const clockInStatus = existing.requested_time
+          ? timeToMinutes(existing.requested_time) > startMinutes + tolerance
+            ? "late"
+            : "on_time"
+          : null;
+
+        const clockOutIso = existing.end_time
+          ? `${existing.start_date_str}T${existing.end_time}:00+07:00`
+          : null;
+        const clockOutStatus = existing.end_time
+          ? timeToMinutes(existing.end_time) < endMinutes - 5
+            ? "early_leave"
+            : timeToMinutes(existing.end_time) > endMinutes + 60
+              ? "overtime"
+              : "normal"
+          : null;
+
+        const correctionLabel = `Koreksi HRD (${existing.sub_category || "Koreksi Absensi"})`;
+
+        await sql`
+          INSERT INTO attendances (
+            user_id,
+            work_date,
+            clock_in_at,
+            clock_in_address,
+            clock_in_status,
+            clock_in_note,
+            clock_out_at,
+            clock_out_address,
+            clock_out_status,
+            clock_out_note,
+            work_mode
+          )
+          VALUES (
+            ${existing.user_id},
+            ${existing.start_date_str}::date,
+            ${clockInIso}::timestamptz,
+            ${clockInIso ? correctionLabel : null},
+            ${clockInStatus},
+            ${clockInIso ? existing.reason : null},
+            ${clockOutIso}::timestamptz,
+            ${clockOutIso ? correctionLabel : null},
+            ${clockOutStatus},
+            ${clockOutIso ? existing.reason : null},
+            'WFO'
+          )
+          ON CONFLICT (user_id, work_date) DO UPDATE SET
+            clock_in_at = COALESCE(EXCLUDED.clock_in_at, attendances.clock_in_at),
+            clock_in_address = COALESCE(EXCLUDED.clock_in_address, attendances.clock_in_address),
+            clock_in_status = COALESCE(EXCLUDED.clock_in_status, attendances.clock_in_status),
+            clock_in_note = COALESCE(EXCLUDED.clock_in_note, attendances.clock_in_note),
+            clock_out_at = COALESCE(EXCLUDED.clock_out_at, attendances.clock_out_at),
+            clock_out_address = COALESCE(EXCLUDED.clock_out_address, attendances.clock_out_address),
+            clock_out_status = COALESCE(EXCLUDED.clock_out_status, attendances.clock_out_status),
+            clock_out_note = COALESCE(EXCLUDED.clock_out_note, attendances.clock_out_note)
+        `;
+      }
+
       return NextResponse.json({
         message:
           action === "approve"
-            ? "Pengajuan berhasil disetujui."
+            ? existing.request_type === "koreksi_absensi"
+              ? "Koreksi absensi disetujui dan data kehadiran otomatis diperbarui."
+              : "Pengajuan berhasil disetujui."
             : "Pengajuan telah ditolak.",
         request: updated[0],
       });

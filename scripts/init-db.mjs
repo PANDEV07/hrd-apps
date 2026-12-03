@@ -84,14 +84,14 @@ async function main() {
     CREATE TABLE IF NOT EXISTS hr_requests (
       id SERIAL PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      request_type VARCHAR(30) NOT NULL CHECK (
-        request_type IN ('cuti', 'sakit', 'izin_pulang_cepat', 'izin_datang_terlambat')
-      ),
+      request_type VARCHAR(30) NOT NULL,
       sub_category VARCHAR(60),
       start_date DATE NOT NULL,
       end_date DATE NOT NULL,
       total_days INTEGER NOT NULL DEFAULT 1,
       requested_time VARCHAR(10),
+      end_time VARCHAR(10),
+      duration_hours DOUBLE PRECISION,
       reason TEXT NOT NULL,
       attachment_name VARCHAR(255),
       attachment_data TEXT,
@@ -101,6 +101,37 @@ async function main() {
       reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       reviewed_at TIMESTAMPTZ,
       review_note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
+  await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS end_time VARCHAR(10)`;
+  await sql`ALTER TABLE hr_requests ADD COLUMN IF NOT EXISTS duration_hours DOUBLE PRECISION`;
+  await sql`ALTER TABLE hr_requests DROP CONSTRAINT IF EXISTS hr_requests_request_type_check`;
+  await sql`
+    ALTER TABLE hr_requests
+    ADD CONSTRAINT hr_requests_request_type_check CHECK (
+      request_type IN (
+        'cuti',
+        'sakit',
+        'izin_pulang_cepat',
+        'izin_datang_terlambat',
+        'lembur',
+        'koreksi_absensi'
+      )
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS announcements (
+      id SERIAL PRIMARY KEY,
+      title VARCHAR(180) NOT NULL,
+      content TEXT NOT NULL,
+      category VARCHAR(20) NOT NULL DEFAULT 'info' CHECK (
+        category IN ('info', 'penting', 'acara')
+      ),
+      is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
@@ -145,7 +176,23 @@ async function main() {
     console.log("  - Karyawan  : budi@perusahaan.id / karyawan123");
   }
 
-  console.log("Inisialisasi database Neon Postgres selesai!");
+  const [{ total: annTotal }] = await sql`SELECT COUNT(*)::int AS total FROM announcements`;
+  if (annTotal === 0) {
+    const hrdRows = await sql`SELECT id FROM users WHERE role = 'hrd' ORDER BY id ASC LIMIT 1`;
+    const hrdId = hrdRows[0]?.id ?? null;
+    await sql`
+      INSERT INTO announcements (title, content, category, is_pinned, created_by)
+      VALUES (
+        'Selamat Datang di Portal HRD Online',
+        'Seluruh absensi harian, pengajuan cuti, sakit, izin, lembur, dan koreksi absensi kini dapat dilakukan melalui portal ini. Pastikan GPS dan kamera aktif saat melakukan absen masuk/pulang.',
+        'penting',
+        TRUE,
+        ${hrdId}
+      )
+    `;
+  }
+
+  console.log("Inisialisasi & migrasi database Neon Postgres selesai!");
 }
 
 main().catch((err) => {
