@@ -18,6 +18,7 @@ import type { PortalTab } from "./DashboardHome";
 interface NotificationBellProps {
   initialUnreadCount: number;
   refreshKey: number;
+  align?: "left" | "right";
   onNavigateTarget: (tab: PortalTab, subTab?: string | null) => void;
 }
 
@@ -64,6 +65,7 @@ const VALID_TABS: PortalTab[] = [
 export function NotificationBell({
   initialUnreadCount,
   refreshKey,
+  align = "right",
   onNavigateTarget,
 }: NotificationBellProps) {
   const url = "/api/notifications";
@@ -213,7 +215,11 @@ export function NotificationBell({
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden z-50">
+        <div
+          className={`absolute mt-2 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden z-50 ${
+            align === "left" ? "left-0" : "right-0"
+          }`}
+        >
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
             <div className="flex items-center gap-2">
               <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
