@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getSessionAuth } from "@/lib/auth";
 import { getSql } from "@/lib/db";
-import type { ConsultationStatus } from "@/lib/types";
+import { notifyUsers } from "@/lib/notifications";
+import {
+  CONSULTATION_STATUS_LABELS,
+  type ConsultationStatus,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +40,7 @@ export async function PATCH(
     const sql = getSql();
 
     const rows = await sql`
-      SELECT id, user_id, entry_type, status
+      SELECT id, user_id, entry_type, subject, status
       FROM hr_consultations
       WHERE id = ${consultationId}
       LIMIT 1
@@ -51,6 +55,7 @@ export async function PATCH(
       id: number;
       user_id: number;
       entry_type: string;
+      subject: string;
       status: string;
     };
 
@@ -117,6 +122,23 @@ export async function PATCH(
         updated_at = NOW()
       WHERE id = ${consultationId}
     `;
+
+    const statusLabel = CONSULTATION_STATUS_LABELS[nextStatus] || nextStatus;
+    await notifyUsers([
+      {
+        userId: existing.user_id,
+        category: "care",
+        title:
+          nextStatus === "scheduled"
+            ? "HR Appointment Confirmed"
+            : `HR Responded (${statusLabel})`,
+        message:
+          nextStatus === "scheduled" && scheduledDate
+            ? `Your consultation "${existing.subject}" is scheduled for ${scheduledDate}${scheduledTime ? ` at ${scheduledTime} WIB` : ""}.`
+            : `HR updated "${existing.subject}" to ${statusLabel}${hrResponse ? `: "${hrResponse.slice(0, 120)}"` : "."}`,
+        targetTab: "care",
+      },
+    ]);
 
     return NextResponse.json({
       message:

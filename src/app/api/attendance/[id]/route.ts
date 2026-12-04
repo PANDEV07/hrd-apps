@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
+import { notifyAllHrd, notifyUsers } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -109,7 +110,9 @@ export async function PATCH(
       SELECT
         a.id,
         a.user_id,
+        TO_CHAR(a.work_date, 'YYYY-MM-DD') AS work_date_str,
         a.approval_status,
+        u.name AS employee_name,
         u.manager_id,
         m.name AS manager_name,
         m.manager_id AS grand_manager_id
@@ -130,7 +133,9 @@ export async function PATCH(
     const target = rows[0] as {
       id: number;
       user_id: number;
+      work_date_str: string;
       approval_status: string;
+      employee_name: string;
       manager_id: number | null;
       manager_name: string | null;
       grand_manager_id: number | null;
@@ -177,6 +182,15 @@ export async function PATCH(
           WHERE id = ${attendanceId}
           RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
         `;
+        await notifyUsers([
+          {
+            userId: target.user_id,
+            category: "attendance",
+            title: "Attendance Rejected (Step 1)",
+            message: `${user.name} rejected your attendance on ${target.work_date_str}${approvalNote ? `: "${approvalNote}"` : "."}`,
+            targetTab: "attendance",
+          },
+        ]);
         return NextResponse.json({
           message: "Attendance rejected at Step 1 (Manager Review).",
           record: updated[0],
@@ -194,6 +208,24 @@ export async function PATCH(
         WHERE id = ${attendanceId}
         RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
       `;
+      await Promise.all([
+        notifyUsers([
+          {
+            userId: target.user_id,
+            category: "attendance",
+            title: "Attendance Step 1 Approved (1/2)",
+            message: `${user.name} verified your attendance on ${target.work_date_str}. Forwarded to HR Admin.`,
+            targetTab: "attendance",
+          },
+        ]),
+        notifyAllHrd({
+          category: "attendance",
+          title: `Step 2 HR Attendance: ${target.employee_name}`,
+          message: `${user.name} verified ${target.employee_name}'s attendance on ${target.work_date_str}. Ready for HR final approval.`,
+          targetTab: "hrd",
+          targetSubTab: "attendance",
+        }),
+      ]);
       return NextResponse.json({
         message:
           "Step 1/2 approved by Manager! Forwarded to HR Admin for final approval.",
@@ -227,6 +259,22 @@ export async function PATCH(
         WHERE id = ${attendanceId}
         RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
       `;
+
+      await notifyUsers([
+        {
+          userId: target.user_id,
+          category: "attendance",
+          title:
+            action === "approve"
+              ? "Attendance Approved (2/2)"
+              : "Attendance Rejected (Step 2 HR)",
+          message:
+            action === "approve"
+              ? `HR Admin (${user.name}) finalized your attendance on ${target.work_date_str}.`
+              : `HR Admin (${user.name}) rejected your attendance on ${target.work_date_str}${approvalNote ? `: "${approvalNote}"` : "."}`,
+          targetTab: "attendance",
+        },
+      ]);
 
       return NextResponse.json({
         message:

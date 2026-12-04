@@ -7,6 +7,11 @@ import {
   getJakartaTimeHHMM,
   timeToMinutes,
 } from "@/lib/time";
+import {
+  notifyAllHrd,
+  notifySupervisors,
+  notifyUsers,
+} from "@/lib/notifications";
 import type { CompanySettings, WorkMode } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -298,6 +303,38 @@ export async function POST(request: Request) {
         )
         RETURNING *, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
       `;
+
+      await Promise.all([
+        notifyUsers([
+          {
+            userId: user.id,
+            category: "attendance",
+            title: `Clock-In Recorded (${status === "late" ? "Late" : "On Time"})`,
+            message: needsManagerStep
+              ? `Clock-in on ${today} (${workMode}) submitted for Step 1 manager verification.`
+              : `Clock-in on ${today} (${workMode}) submitted for HR verification.`,
+            targetTab: "attendance",
+          },
+        ]),
+        needsManagerStep
+          ? notifySupervisors(user.id, {
+              category: "attendance",
+              title: `Attendance Verification: ${user.name}`,
+              message: `${user.name} clocked in on ${today} (${workMode}, ${status === "late" ? "Late" : "On Time"}). Awaiting Step 1 verification.`,
+              targetTab: "org",
+              targetSubTab: "attendance",
+            })
+          : notifyAllHrd(
+              {
+                category: "attendance",
+                title: `HR Attendance Verification: ${user.name}`,
+                message: `${user.name} clocked in on ${today} (${workMode}). Ready for HR verification.`,
+                targetTab: "hrd",
+                targetSubTab: "attendance",
+              },
+              user.id
+            ),
+      ]);
 
       return NextResponse.json({
         message:

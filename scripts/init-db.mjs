@@ -236,6 +236,20 @@ async function main() {
     )
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS notifications (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category VARCHAR(30) NOT NULL DEFAULT 'general',
+      title VARCHAR(180) NOT NULL,
+      message TEXT NOT NULL,
+      target_tab VARCHAR(30) NOT NULL DEFAULT 'dashboard',
+      target_sub_tab VARCHAR(30),
+      is_read BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
   const officeName = process.env.OFFICE_NAME || "Kantor Pusat Jakarta";
   const officeLat = Number(process.env.OFFICE_LAT || -6.175392);
   const officeLng = Number(process.env.OFFICE_LNG || 106.827153);
@@ -679,6 +693,7 @@ async function main() {
   await sql`CREATE INDEX IF NOT EXISTS idx_payrolls_month ON payrolls(period_month)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_hr_consultations_user ON hr_consultations(user_id, created_at DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_hr_consultations_status ON hr_consultations(status, created_at DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, is_read, created_at DESC)`;
 
   console.log("Inisialisasi & migrasi payroll Neon Postgres selesai!");
 }

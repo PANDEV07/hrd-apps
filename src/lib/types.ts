@@ -49,6 +49,26 @@ export type ConsultationStatus =
 
 export type MeetingChannel = "in_person" | "online_call" | "online_chat";
 
+export type NotificationCategory =
+  | "request"
+  | "attendance"
+  | "payroll"
+  | "care"
+  | "announcement"
+  | "general";
+
+export interface NotificationRecord {
+  id: number;
+  user_id: number;
+  category: NotificationCategory;
+  title: string;
+  message: string;
+  target_tab: string;
+  target_sub_tab: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
 export interface HrConsultationRecord {
   id: number;
   user_id: number | null;

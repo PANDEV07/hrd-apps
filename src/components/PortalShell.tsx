@@ -35,6 +35,8 @@ import { RequestFormSection } from "./RequestFormSection";
 import { PayslipSection } from "./PayslipSection";
 import { OrgTeamSection } from "./OrgTeamSection";
 import { HrCareSection } from "./HrCareSection";
+import { NotificationBell } from "./NotificationBell";
+import type { HrdSubTab } from "./HrdAdminSection";
 
 const HrdAdminSection = dynamic(
   () => import("./HrdAdminSection").then((m) => m.HrdAdminSection),
@@ -56,6 +58,7 @@ interface SessionData {
   latestPayslip?: PayrollRecord | null;
   summary: {
     myPendingRequests: number;
+    unreadNotifications?: number;
     monthAttendance: {
       total_days: number;
       on_time_days: number;
@@ -85,6 +88,8 @@ export function PortalShell() {
   const [orgSubTab, setOrgSubTab] = useState<"org" | "requests" | "attendance">(
     "org"
   );
+  const [hrdSubTab, setHrdSubTab] = useState<HrdSubTab>("approvals");
+  const [notifRefreshKey, setNotifRefreshKey] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Change password modal state
@@ -106,6 +111,7 @@ export function PortalShell() {
       if (res.ok) {
         const data = await res.json();
         setSession(data);
+        setNotifRefreshKey((k) => k + 1);
       } else {
         setSession({
           databaseConfigured: true,
@@ -181,7 +187,8 @@ export function PortalShell() {
   function handleNavigate(
     tab: PortalTab,
     leaveType?: RequestType,
-    targetOrgTab?: "org" | "requests" | "attendance"
+    targetOrgTab?: "org" | "requests" | "attendance",
+    targetHrdTab?: HrdSubTab
   ) {
     startTransition(() => {
       if (leaveType) {
@@ -192,11 +199,37 @@ export function PortalShell() {
       } else if (tab === "org") {
         setOrgSubTab("org");
       }
+      if (targetHrdTab) {
+        setHrdSubTab(targetHrdTab);
+      }
       setActiveTab(tab);
     });
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     }
+  }
+
+  function handleNotificationNavigate(tab: PortalTab, subTab?: string | null) {
+    if (
+      tab === "org" &&
+      (subTab === "org" || subTab === "requests" || subTab === "attendance")
+    ) {
+      handleNavigate("org", undefined, subTab);
+      return;
+    }
+    if (
+      tab === "hrd" &&
+      (subTab === "approvals" ||
+        subTab === "attendance" ||
+        subTab === "payroll" ||
+        subTab === "consultations" ||
+        subTab === "employees" ||
+        subTab === "announcements")
+    ) {
+      handleNavigate("hrd", undefined, undefined, subTab);
+      return;
+    }
+    handleNavigate(tab);
   }
 
   async function handleLogout() {
@@ -540,13 +573,33 @@ export function PortalShell() {
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
+        {/* Desktop Top Bar with Top-Right Notification Bell */}
+        <header className="no-print hidden lg:flex sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-6 py-3 items-center justify-between">
+          <div>
+            <p className="text-sm font-extrabold text-slate-900 leading-tight">
+              {visibleNavItems.find((n) => n.id === activeTab)?.label ||
+                "Dashboard"}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {session.settings?.company_name || "NusantaraHR"} • {user.department}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <NotificationBell
+              initialUnreadCount={session.summary?.unreadNotifications ?? 0}
+              refreshKey={notifRefreshKey}
+              onNavigateTarget={handleNotificationNavigate}
+            />
+          </div>
+        </header>
+
         {/* Top Mobile Bar */}
         <header className="lg:hidden sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 active:scale-95"
+              className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 active:scale-95 shrink-0"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
@@ -560,14 +613,21 @@ export function PortalShell() {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => handleNavigate("attendance")}
-            className="text-xs font-bold text-white bg-indigo-600 active:bg-indigo-700 px-3 py-1.5 rounded-xl inline-flex items-center gap-1.5 shadow-xs"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            Clock In
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleNavigate("attendance")}
+              className="text-xs font-bold text-white bg-indigo-600 active:bg-indigo-700 px-3 py-1.5 rounded-xl inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              Clock In
+            </button>
+            <NotificationBell
+              initialUnreadCount={session.summary?.unreadNotifications ?? 0}
+              refreshKey={notifRefreshKey}
+              onNavigateTarget={handleNotificationNavigate}
+            />
+          </div>
         </header>
 
         <main className="flex-1 p-3.5 sm:p-5 lg:p-6 pb-24 lg:pb-8 max-w-6xl w-full mx-auto">
@@ -622,6 +682,7 @@ export function PortalShell() {
             <HrdAdminSection
               currentUserId={user.id}
               settings={session.settings}
+              initialSubTab={hrdSubTab}
               onUpdated={loadSession}
             />
           )}

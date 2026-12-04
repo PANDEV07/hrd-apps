@@ -77,7 +77,9 @@ export async function GET() {
           (SELECT COUNT(*)::int FROM hr_requests r JOIN users u ON u.id = r.user_id LEFT JOIN users mgr ON mgr.id = u.manager_id
            WHERE (u.manager_id = ${auth.id} OR mgr.manager_id = ${auth.id}) AND r.status IN ('pending', 'pending_manager')) AS team_pending_requests,
           (SELECT COUNT(*)::int FROM attendances a JOIN users u ON u.id = a.user_id LEFT JOIN users mgr ON mgr.id = u.manager_id
-           WHERE (u.manager_id = ${auth.id} OR mgr.manager_id = ${auth.id}) AND a.approval_status IN ('pending', 'pending_manager')) AS team_pending_attendances
+           WHERE (u.manager_id = ${auth.id} OR mgr.manager_id = ${auth.id}) AND a.approval_status IN ('pending', 'pending_manager')) AS team_pending_attendances,
+          (SELECT COUNT(*)::int FROM notifications
+           WHERE user_id = ${auth.id} AND is_read = FALSE) AS unread_notifications
       `,
       sql`
         SELECT a.*, u.name AS author_name
@@ -125,6 +127,7 @@ export async function GET() {
       team_direct_reports?: number;
       team_pending_requests?: number;
       team_pending_attendances?: number;
+      unread_notifications?: number;
     };
 
     const h = (hrdRows[0] || null) as {
@@ -155,6 +158,7 @@ export async function GET() {
       latestPayslip: latestPayslipRows[0] ?? null,
       summary: {
         myPendingRequests: s.my_pending_requests ?? 0,
+        unreadNotifications: s.unread_notifications ?? 0,
         monthAttendance: {
           total_days: s.month_total_days ?? 0,
           on_time_days: s.month_on_time_days ?? 0,

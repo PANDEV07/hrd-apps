@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
-import type {
-  ConsultationEntryType,
-  ConsultationMode,
-  MeetingChannel,
+import { notifyAllHrd, notifyUsers } from "@/lib/notifications";
+import {
+  CONSULTATION_MODE_LABELS,
+  type ConsultationEntryType,
+  type ConsultationMode,
+  type MeetingChannel,
 } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -230,6 +232,37 @@ export async function POST(request: Request) {
         TO_CHAR(preferred_date, 'YYYY-MM-DD') AS preferred_date,
         TO_CHAR(scheduled_date, 'YYYY-MM-DD') AS scheduled_date
     `;
+
+    let senderDisplay = "Anonymous Employee";
+    if (!isAnonymous) {
+      const senderRows = await sql`SELECT name FROM users WHERE id = ${auth.id} LIMIT 1`;
+      senderDisplay = (senderRows[0]?.name as string) || "Employee";
+    }
+    const modeLabel = CONSULTATION_MODE_LABELS[mode] || mode;
+    const typeLabel =
+      entryType === "appointment" ? "HR Consultation Appointment" : "Safe Talk & Feedback";
+
+    await Promise.all([
+      notifyUsers([
+        {
+          userId: auth.id,
+          category: "care",
+          title: `${typeLabel} Sent`,
+          message: `"${subject}" (${modeLabel}) was delivered to HR${isAnonymous ? " anonymously" : ""}.`,
+          targetTab: "care",
+        },
+      ]),
+      notifyAllHrd(
+        {
+          category: "care",
+          title: `New ${typeLabel}`,
+          message: `${senderDisplay} submitted "${subject}" (${modeLabel}).`,
+          targetTab: "hrd",
+          targetSubTab: "consultations",
+        },
+        auth.id
+      ),
+    ]);
 
     return NextResponse.json(
       {

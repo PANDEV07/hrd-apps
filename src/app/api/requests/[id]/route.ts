@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
 import { timeToMinutes } from "@/lib/time";
-import type { CompanySettings } from "@/lib/types";
+import { notifyAllHrd, notifyUsers } from "@/lib/notifications";
+import {
+  REQUEST_TYPE_LABELS,
+  type CompanySettings,
+  type RequestType,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +100,7 @@ export async function PATCH(
       SELECT
         r.*,
         TO_CHAR(r.start_date, 'YYYY-MM-DD') AS start_date_str,
+        u.name AS requester_name,
         u.manager_id AS requester_manager_id,
         m.name AS requester_manager_name,
         m.manager_id AS requester_grand_manager_id
@@ -114,6 +120,7 @@ export async function PATCH(
     const existing = rows[0] as {
       id: number;
       user_id: number;
+      requester_name: string;
       requester_manager_id: number | null;
       requester_manager_name: string | null;
       requester_grand_manager_id: number | null;
@@ -202,6 +209,18 @@ export async function PATCH(
           WHERE id = ${requestId}
           RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date, TO_CHAR(end_date, 'YYYY-MM-DD') AS end_date
         `;
+        const typeLabel =
+          REQUEST_TYPE_LABELS[existing.request_type as RequestType] ||
+          existing.request_type;
+        await notifyUsers([
+          {
+            userId: existing.user_id,
+            category: "request",
+            title: `${typeLabel} Rejected (Step 1)`,
+            message: `${user.name} rejected your ${typeLabel} (${existing.start_date_str})${reviewNote ? `: "${reviewNote}"` : "."}`,
+            targetTab: "leave",
+          },
+        ]);
         return NextResponse.json({
           message: "Request rejected at Step 1 (Manager Review).",
           request: updated[0],
@@ -220,6 +239,28 @@ export async function PATCH(
         WHERE id = ${requestId}
         RETURNING *, TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date, TO_CHAR(end_date, 'YYYY-MM-DD') AS end_date
       `;
+
+      const typeLabel =
+        REQUEST_TYPE_LABELS[existing.request_type as RequestType] ||
+        existing.request_type;
+      await Promise.all([
+        notifyUsers([
+          {
+            userId: existing.user_id,
+            category: "request",
+            title: `Step 1 Approved (1/2) — ${typeLabel}`,
+            message: `${user.name} approved Step 1 of your ${typeLabel} (${existing.start_date_str}). Now awaiting HR Admin final approval.`,
+            targetTab: "leave",
+          },
+        ]),
+        notifyAllHrd({
+          category: "request",
+          title: `Step 2 HR Approval: ${existing.requester_name}`,
+          message: `${user.name} approved Step 1 for ${existing.requester_name}'s ${typeLabel} (${existing.start_date_str}). Ready for HR final approval.`,
+          targetTab: "hrd",
+          targetSubTab: "approvals",
+        }),
+      ]);
 
       return NextResponse.json({
         message:
@@ -323,6 +364,25 @@ export async function PATCH(
             approved_at = NOW()
         `;
       }
+
+      const typeLabel =
+        REQUEST_TYPE_LABELS[existing.request_type as RequestType] ||
+        existing.request_type;
+      await notifyUsers([
+        {
+          userId: existing.user_id,
+          category: "request",
+          title:
+            action === "approve"
+              ? `${typeLabel} Approved (2/2)`
+              : `${typeLabel} Rejected (Step 2 HR)`,
+          message:
+            action === "approve"
+              ? `HR Admin (${user.name}) finalized approval for your ${typeLabel} (${existing.start_date_str}).`
+              : `HR Admin (${user.name}) rejected your ${typeLabel} (${existing.start_date_str})${reviewNote ? `: "${reviewNote}"` : "."}`,
+          targetTab: "leave",
+        },
+      ]);
 
       return NextResponse.json({
         message:

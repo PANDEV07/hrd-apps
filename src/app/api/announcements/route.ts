@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
+import { notifyAllActiveUsers } from "@/lib/notifications";
 import type { AnnouncementCategory } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -72,6 +73,16 @@ export async function POST(request: Request) {
       VALUES (${title}, ${content}, ${category}, ${isPinned}, ${user.id})
       RETURNING *
     `;
+
+    await notifyAllActiveUsers(
+      {
+        category: "announcement",
+        title: `Announcement: ${title}`,
+        message: content.slice(0, 160),
+        targetTab: "dashboard",
+      },
+      user.id
+    );
 
     return NextResponse.json(
       {

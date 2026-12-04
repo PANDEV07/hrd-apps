@@ -58,7 +58,8 @@ export async function ensureDatabaseInitialized(): Promise<void> {
             AND table_name = 'hr_requests'
             AND column_name = 'manager_status'
         )
-        AND to_regclass('public.hr_consultations') IS NOT NULL AS ready
+        AND to_regclass('public.hr_consultations') IS NOT NULL
+        AND to_regclass('public.notifications') IS NOT NULL AS ready
     `;
     if ((schemaCheck[0] as { ready?: boolean })?.ready) {
       return;
@@ -280,6 +281,20 @@ export async function ensureDatabaseInitialized(): Promise<void> {
         handled_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category VARCHAR(30) NOT NULL DEFAULT 'general',
+        title VARCHAR(180) NOT NULL,
+        message TEXT NOT NULL,
+        target_tab VARCHAR(30) NOT NULL DEFAULT 'dashboard',
+        target_sub_tab VARCHAR(30),
+        is_read BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
 

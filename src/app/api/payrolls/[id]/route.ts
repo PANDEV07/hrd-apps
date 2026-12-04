@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
-import type { PayrollStatus } from "@/lib/types";
+import { notifyUsers } from "@/lib/notifications";
+import { formatMonthLabelID, type PayrollStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,8 @@ export async function PATCH(
     }
 
     const current = rows[0] as {
+      user_id: number;
+      period_month: string;
       base_salary: number;
       allowance: number;
       overtime_pay: number;
@@ -124,6 +127,25 @@ export async function PATCH(
       WHERE id = ${payrollId}
       RETURNING *
     `;
+
+    if (
+      (nextStatus === "published" || nextStatus === "paid") &&
+      nextStatus !== current.status
+    ) {
+      const monthLabel = formatMonthLabelID(current.period_month);
+      await notifyUsers([
+        {
+          userId: current.user_id,
+          category: "payroll",
+          title:
+            nextStatus === "paid"
+              ? `Salary Paid — ${monthLabel}`
+              : `Payslip Published — ${monthLabel}`,
+          message: `Your ${monthLabel} payslip is now ${nextStatus === "paid" ? "Paid" : "Published"} and available to download as PDF.`,
+          targetTab: "payslip",
+        },
+      ]);
+    }
 
     return NextResponse.json({
       message:

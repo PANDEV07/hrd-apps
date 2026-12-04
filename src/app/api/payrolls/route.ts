@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
 import { getJakartaDateString } from "@/lib/time";
+import { notifyUsers } from "@/lib/notifications";
+import { formatMonthLabelID } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -90,8 +92,18 @@ export async function POST(request: Request) {
         UPDATE payrolls
         SET status = 'published', published_at = NOW()
         WHERE period_month = ${periodMonth} AND status = 'draft'
-        RETURNING id
+        RETURNING id, user_id
       `;
+      const monthLabel = formatMonthLabelID(periodMonth);
+      await notifyUsers(
+        published.map((p) => ({
+          userId: p.user_id as number,
+          category: "payroll" as const,
+          title: `Payslip Published — ${monthLabel}`,
+          message: `Your ${monthLabel} payslip is now published and ready to view or download as PDF.`,
+          targetTab: "payslip",
+        }))
+      );
       return NextResponse.json({
         message: `${published.length} payslip(s) published to employees.`,
       });

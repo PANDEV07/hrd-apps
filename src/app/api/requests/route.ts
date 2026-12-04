@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
 import { calculateInclusiveDays, timeToMinutes } from "@/lib/time";
-import type { RequestType } from "@/lib/types";
+import {
+  notifyAllHrd,
+  notifySupervisors,
+  notifyUsers,
+} from "@/lib/notifications";
+import { REQUEST_TYPE_LABELS, type RequestType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -340,6 +345,42 @@ export async function POST(request: Request) {
         TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date,
         TO_CHAR(end_date, 'YYYY-MM-DD') AS end_date
     `;
+
+    const typeLabel = REQUEST_TYPE_LABELS[requestType] || requestType;
+    const dateRangeLabel =
+      endDate !== startDate ? `${startDate} – ${endDate}` : startDate;
+
+    await Promise.all([
+      notifyUsers([
+        {
+          userId: user.id,
+          category: "request",
+          title: `${typeLabel} Submitted`,
+          message: needsManagerStep
+            ? `Your ${typeLabel} (${dateRangeLabel}) was sent and awaits Step 1 approval from ${managerName}.`
+            : `Your ${typeLabel} (${dateRangeLabel}) was sent directly to HR Admin for final approval.`,
+          targetTab: "leave",
+        },
+      ]),
+      needsManagerStep
+        ? notifySupervisors(user.id, {
+            category: "request",
+            title: `Step 1 Approval: ${user.name}`,
+            message: `${user.name} submitted a ${typeLabel} (${dateRangeLabel}) awaiting your Step 1 approval.`,
+            targetTab: "org",
+            targetSubTab: "requests",
+          })
+        : notifyAllHrd(
+            {
+              category: "request",
+              title: `HR Approval Needed: ${user.name}`,
+              message: `${user.name} submitted a ${typeLabel} (${dateRangeLabel}) ready for HR final approval.`,
+              targetTab: "hrd",
+              targetSubTab: "approvals",
+            },
+            user.id
+          ),
+    ]);
 
     return NextResponse.json(
       {

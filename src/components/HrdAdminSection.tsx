@@ -56,25 +56,32 @@ import {
 import { HrdPayrollTab } from "./HrdPayrollTab";
 import { HrdConsultationsTab } from "./HrdConsultationsTab";
 
+export type HrdSubTab =
+  | "approvals"
+  | "attendance"
+  | "payroll"
+  | "consultations"
+  | "employees"
+  | "announcements";
+
 interface HrdAdminSectionProps {
   currentUserId: number;
   settings: CompanySettings | null;
+  initialSubTab?: HrdSubTab;
   onUpdated: () => void;
 }
 
 export function HrdAdminSection({
   currentUserId,
   settings,
+  initialSubTab = "approvals",
   onUpdated,
 }: HrdAdminSectionProps) {
-  const [activeTab, setActiveTab] = useState<
-    | "approvals"
-    | "attendance"
-    | "payroll"
-    | "consultations"
-    | "employees"
-    | "announcements"
-  >("approvals");
+  const [activeTab, setActiveTab] = useState<HrdSubTab>(initialSubTab);
+
+  useEffect(() => {
+    setActiveTab(initialSubTab);
+  }, [initialSubTab]);
 
   // Approvals state
   const initialReqUrl = "/api/requests?scope=all&type=all&status=all";
