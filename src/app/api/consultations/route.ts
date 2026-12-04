@@ -65,6 +65,7 @@ export async function GET(request: Request) {
             c.handled_by,
             h.name AS handler_name,
             c.handled_at,
+            GREATEST(1, (SELECT COUNT(*)::int FROM hr_consultation_messages m WHERE m.consultation_id = c.id)) AS message_count,
             c.created_at,
             c.updated_at
           FROM hr_consultations c
@@ -77,7 +78,7 @@ export async function GET(request: Request) {
               WHEN c.status = 'scheduled' THEN 2
               ELSE 3
             END,
-            c.created_at DESC
+            c.updated_at DESC
           LIMIT 200
         `
       : await sql`
@@ -104,13 +105,14 @@ export async function GET(request: Request) {
             c.handled_by,
             h.name AS handler_name,
             c.handled_at,
+            GREATEST(1, (SELECT COUNT(*)::int FROM hr_consultation_messages m WHERE m.consultation_id = c.id)) AS message_count,
             c.created_at,
             c.updated_at
           FROM hr_consultations c
           JOIN users u ON u.id = c.user_id
           LEFT JOIN users h ON h.id = c.handled_by
           WHERE c.user_id = ${auth.id}
-          ORDER BY c.created_at DESC
+          ORDER BY c.updated_at DESC
           LIMIT 100
         `;
 
@@ -231,6 +233,12 @@ export async function POST(request: Request) {
         *,
         TO_CHAR(preferred_date, 'YYYY-MM-DD') AS preferred_date,
         TO_CHAR(scheduled_date, 'YYYY-MM-DD') AS scheduled_date
+    `;
+
+    const createdId = (inserted[0] as { id: number }).id;
+    await sql`
+      INSERT INTO hr_consultation_messages (consultation_id, sender_id, sender_role, message)
+      VALUES (${createdId}, ${auth.id}, 'employee', ${message})
     `;
 
     let senderDisplay = "Anonymous Employee";

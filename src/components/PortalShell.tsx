@@ -152,10 +152,12 @@ export function PortalShell() {
     (tab: PortalTab) => {
       if (!session?.user) return;
       const month = getJakartaDateString().slice(0, 7);
+      const year = month.slice(0, 4);
       if (tab === "attendance") {
         prefetchUrl(`/api/attendance?scope=mine&month=${encodeURIComponent(month)}`);
       } else if (tab === "leave") {
         prefetchUrl("/api/requests?scope=mine");
+        prefetchUrl(`/api/holidays?year=${encodeURIComponent(year)}`);
       } else if (tab === "payslip") {
         prefetchUrl("/api/payrolls?scope=mine");
       } else if (tab === "policies") {
@@ -182,9 +184,11 @@ export function PortalShell() {
   useEffect(() => {
     if (!session?.user) return;
     const month = getJakartaDateString().slice(0, 7);
+    const year = month.slice(0, 4);
     const timer = setTimeout(() => {
       prefetchUrl(`/api/attendance?scope=mine&month=${encodeURIComponent(month)}`);
       prefetchUrl("/api/requests?scope=mine");
+      prefetchUrl(`/api/holidays?year=${encodeURIComponent(year)}`);
       prefetchUrl("/api/payrolls?scope=mine");
       prefetchUrl("/api/documents?scope=published");
       prefetchUrl("/api/consultations?scope=mine");

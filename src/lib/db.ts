@@ -65,7 +65,9 @@ export async function ensureDatabaseInitialized(): Promise<void> {
           WHERE table_schema = 'public'
             AND table_name = 'company_documents'
             AND column_name = 'attachment_name'
-        ) AS ready
+        )
+        AND to_regclass('public.hr_consultation_messages') IS NOT NULL
+        AND to_regclass('public.public_holidays') IS NOT NULL AS ready
     `;
     if ((schemaCheck[0] as { ready?: boolean })?.ready) {
       return;
@@ -324,6 +326,31 @@ export async function ensureDatabaseInitialized(): Promise<void> {
 
     await sql`ALTER TABLE company_documents ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255)`;
     await sql`ALTER TABLE company_documents ADD COLUMN IF NOT EXISTS attachment_data TEXT`;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS hr_consultation_messages (
+        id SERIAL PRIMARY KEY,
+        consultation_id INTEGER NOT NULL REFERENCES hr_consultations(id) ON DELETE CASCADE,
+        sender_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        sender_role VARCHAR(20) NOT NULL CHECK (sender_role IN ('employee', 'hrd')),
+        message TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS public_holidays (
+        id SERIAL PRIMARY KEY,
+        holiday_date DATE NOT NULL,
+        year INTEGER NOT NULL,
+        name VARCHAR(160) NOT NULL,
+        religion VARCHAR(40) NOT NULL DEFAULT 'National',
+        is_religious BOOLEAN NOT NULL DEFAULT TRUE,
+        note TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (holiday_date, name)
+      )
+    `;
 
     // Ensure default company settings row exists
     const defaultLat = Number(process.env.OFFICE_LAT || -6.175392);

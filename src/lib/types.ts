@@ -114,8 +114,29 @@ export interface HrConsultationRecord {
   handled_by: number | null;
   handler_name?: string | null;
   handled_at: string | null;
+  message_count?: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface ConsultationMessageRecord {
+  id: number;
+  consultation_id: number;
+  sender_id: number | null;
+  sender_role: "employee" | "hrd";
+  sender_name: string;
+  message: string;
+  created_at: string;
+}
+
+export interface PublicHolidayRecord {
+  id: number;
+  holiday_date: string;
+  year: number;
+  name: string;
+  religion: string;
+  is_religious: boolean;
+  note: string | null;
 }
 
 export interface UserProfile {

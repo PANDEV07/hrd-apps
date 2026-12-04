@@ -271,6 +271,31 @@ async function main() {
   await sql`ALTER TABLE company_documents ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255)`;
   await sql`ALTER TABLE company_documents ADD COLUMN IF NOT EXISTS attachment_data TEXT`;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS hr_consultation_messages (
+      id SERIAL PRIMARY KEY,
+      consultation_id INTEGER NOT NULL REFERENCES hr_consultations(id) ON DELETE CASCADE,
+      sender_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      sender_role VARCHAR(20) NOT NULL CHECK (sender_role IN ('employee', 'hrd')),
+      message TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS public_holidays (
+      id SERIAL PRIMARY KEY,
+      holiday_date DATE NOT NULL,
+      year INTEGER NOT NULL,
+      name VARCHAR(160) NOT NULL,
+      religion VARCHAR(40) NOT NULL DEFAULT 'National',
+      is_religious BOOLEAN NOT NULL DEFAULT TRUE,
+      note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (holiday_date, name)
+    )
+  `;
+
   const officeName = process.env.OFFICE_NAME || "Kantor Pusat Jakarta";
   const officeLat = Number(process.env.OFFICE_LAT || -6.175392);
   const officeLng = Number(process.env.OFFICE_LNG || 106.827153);
@@ -974,6 +999,96 @@ Protect the lives and safety of all guests and staff during fire, earthquake, me
     `;
   }
   console.log("8 dokumen SOP & Peraturan Perusahaan (PP) berhasil disinkronkan.");
+
+  await sql`CREATE INDEX IF NOT EXISTS idx_consultation_messages_cid ON hr_consultation_messages(consultation_id, created_at ASC)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_public_holidays_year ON public_holidays(year, holiday_date ASC)`;
+
+  // Seed yearly changing National & Religious Public Holidays (2025 - 2028)
+  const seedHolidays = [
+    // 2025
+    { date: "2025-01-01", name: "New Year's Day", religion: "National", rel: false },
+    { date: "2025-01-27", name: "Isra Mi'raj of Prophet Muhammad", religion: "Islam", rel: true },
+    { date: "2025-01-29", name: "Chinese New Year (Imlek 2576)", religion: "Confucian", rel: true },
+    { date: "2025-03-29", name: "Hari Raya Nyepi (Saka 1947)", religion: "Hindu", rel: true },
+    { date: "2025-03-31", name: "Eid al-Fitr (Idul Fitri 1446 H — Day 1)", religion: "Islam", rel: true },
+    { date: "2025-04-01", name: "Eid al-Fitr (Idul Fitri 1446 H — Day 2)", religion: "Islam", rel: true },
+    { date: "2025-04-18", name: "Good Friday", religion: "Christian", rel: true },
+    { date: "2025-05-01", name: "International Labor Day", religion: "National", rel: false },
+    { date: "2025-05-12", name: "Vesak Day (Waisak 2569)", religion: "Buddhist", rel: true },
+    { date: "2025-05-29", name: "Ascension of Jesus Christ", religion: "Christian", rel: true },
+    { date: "2025-06-01", name: "Pancasila Day", religion: "National", rel: false },
+    { date: "2025-06-06", name: "Eid al-Adha (Idul Adha 1446 H)", religion: "Islam", rel: true },
+    { date: "2025-06-27", name: "Islamic New Year (1447 H)", religion: "Islam", rel: true },
+    { date: "2025-08-17", name: "Indonesian Independence Day", religion: "National", rel: false },
+    { date: "2025-09-05", name: "Prophet Muhammad's Birthday (Maulid Nabi)", religion: "Islam", rel: true },
+    { date: "2025-12-25", name: "Christmas Day", religion: "Christian", rel: true },
+
+    // 2026
+    { date: "2026-01-01", name: "New Year's Day", religion: "National", rel: false },
+    { date: "2026-01-16", name: "Isra Mi'raj of Prophet Muhammad", religion: "Islam", rel: true },
+    { date: "2026-02-17", name: "Chinese New Year (Imlek 2577)", religion: "Confucian", rel: true },
+    { date: "2026-03-19", name: "Hari Raya Nyepi (Saka 1948)", religion: "Hindu", rel: true },
+    { date: "2026-03-20", name: "Eid al-Fitr (Idul Fitri 1447 H — Day 1)", religion: "Islam", rel: true },
+    { date: "2026-03-21", name: "Eid al-Fitr (Idul Fitri 1447 H — Day 2)", religion: "Islam", rel: true },
+    { date: "2026-04-03", name: "Good Friday", religion: "Christian", rel: true },
+    { date: "2026-05-01", name: "International Labor Day", religion: "National", rel: false },
+    { date: "2026-05-14", name: "Ascension of Jesus Christ", religion: "Christian", rel: true },
+    { date: "2026-05-27", name: "Eid al-Adha (Idul Adha 1447 H)", religion: "Islam", rel: true },
+    { date: "2026-05-31", name: "Vesak Day (Waisak 2570)", religion: "Buddhist", rel: true },
+    { date: "2026-06-01", name: "Pancasila Day", religion: "National", rel: false },
+    { date: "2026-06-16", name: "Islamic New Year (1448 H)", religion: "Islam", rel: true },
+    { date: "2026-06-17", name: "Hari Raya Galungan", religion: "Hindu", rel: true },
+    { date: "2026-06-27", name: "Hari Raya Kuningan", religion: "Hindu", rel: true },
+    { date: "2026-08-17", name: "Indonesian Independence Day", religion: "National", rel: false },
+    { date: "2026-08-25", name: "Prophet Muhammad's Birthday (Maulid Nabi)", religion: "Islam", rel: true },
+    { date: "2026-12-25", name: "Christmas Day", religion: "Christian", rel: true },
+
+    // 2027
+    { date: "2027-01-01", name: "New Year's Day", religion: "National", rel: false },
+    { date: "2027-01-05", name: "Isra Mi'raj of Prophet Muhammad", religion: "Islam", rel: true },
+    { date: "2027-02-06", name: "Chinese New Year (Imlek 2578)", religion: "Confucian", rel: true },
+    { date: "2027-03-09", name: "Hari Raya Nyepi (Saka 1949)", religion: "Hindu", rel: true },
+    { date: "2027-03-10", name: "Eid al-Fitr (Idul Fitri 1448 H — Day 1)", religion: "Islam", rel: true },
+    { date: "2027-03-11", name: "Eid al-Fitr (Idul Fitri 1448 H — Day 2)", religion: "Islam", rel: true },
+    { date: "2027-03-26", name: "Good Friday", religion: "Christian", rel: true },
+    { date: "2027-05-01", name: "International Labor Day", religion: "National", rel: false },
+    { date: "2027-05-06", name: "Ascension of Jesus Christ", religion: "Christian", rel: true },
+    { date: "2027-05-17", name: "Eid al-Adha (Idul Adha 1448 H)", religion: "Islam", rel: true },
+    { date: "2027-05-20", name: "Vesak Day (Waisak 2571)", religion: "Buddhist", rel: true },
+    { date: "2027-06-01", name: "Pancasila Day", religion: "National", rel: false },
+    { date: "2027-06-06", name: "Islamic New Year (1449 H)", religion: "Islam", rel: true },
+    { date: "2027-08-15", name: "Prophet Muhammad's Birthday (Maulid Nabi)", religion: "Islam", rel: true },
+    { date: "2027-08-17", name: "Indonesian Independence Day", religion: "National", rel: false },
+    { date: "2027-12-25", name: "Christmas Day", religion: "Christian", rel: true },
+    { date: "2027-12-26", name: "Isra Mi'raj of Prophet Muhammad (1449 H)", religion: "Islam", rel: true },
+
+    // 2028
+    { date: "2028-01-01", name: "New Year's Day", religion: "National", rel: false },
+    { date: "2028-01-26", name: "Chinese New Year (Imlek 2579)", religion: "Confucian", rel: true },
+    { date: "2028-02-26", name: "Eid al-Fitr (Idul Fitri 1449 H — Day 1)", religion: "Islam", rel: true },
+    { date: "2028-02-27", name: "Eid al-Fitr (Idul Fitri 1449 H — Day 2)", religion: "Islam", rel: true },
+    { date: "2028-03-26", name: "Hari Raya Nyepi (Saka 1950)", religion: "Hindu", rel: true },
+    { date: "2028-04-14", name: "Good Friday", religion: "Christian", rel: true },
+    { date: "2028-05-01", name: "International Labor Day", religion: "National", rel: false },
+    { date: "2028-05-05", name: "Eid al-Adha (Idul Adha 1449 H)", religion: "Islam", rel: true },
+    { date: "2028-05-09", name: "Vesak Day (Waisak 2572)", religion: "Buddhist", rel: true },
+    { date: "2028-05-25", name: "Ascension of Jesus Christ", religion: "Christian", rel: true },
+    { date: "2028-05-25", name: "Islamic New Year (1450 H)", religion: "Islam", rel: true },
+    { date: "2028-06-01", name: "Pancasila Day", religion: "National", rel: false },
+    { date: "2028-08-03", name: "Prophet Muhammad's Birthday (Maulid Nabi)", religion: "Islam", rel: true },
+    { date: "2028-08-17", name: "Indonesian Independence Day", religion: "National", rel: false },
+    { date: "2028-12-25", name: "Christmas Day", religion: "Christian", rel: true },
+  ];
+
+  for (const h of seedHolidays) {
+    const year = Number(h.date.slice(0, 4));
+    await sql`
+      INSERT INTO public_holidays (holiday_date, year, name, religion, is_religious)
+      VALUES (${h.date}::date, ${year}, ${h.name}, ${h.religion}, ${h.rel})
+      ON CONFLICT (holiday_date, name) DO NOTHING
+    `;
+  }
+  console.log("Kalender Public & Religious Holidays (2025-2028) berhasil disinkronkan.");
 
   console.log("Inisialisasi & migrasi payroll Neon Postgres selesai!");
 }

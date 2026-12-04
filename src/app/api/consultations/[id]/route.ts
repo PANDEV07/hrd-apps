@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionAuth } from "@/lib/auth";
 import { getSql } from "@/lib/db";
-import { notifyUsers } from "@/lib/notifications";
+import { notifyAllHrd, notifyUsers } from "@/lib/notifications";
 import {
   CONSULTATION_STATUS_LABELS,
   type ConsultationStatus,
@@ -59,7 +59,7 @@ export async function PATCH(
       status: string;
     };
 
-    // Employee closing / withdrawing their own submission
+    // Employee or HR closing the conversation
     if (body.action === "close") {
       if (existing.user_id !== auth.id && auth.role !== "hrd") {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -69,8 +69,30 @@ export async function PATCH(
         SET status = 'closed', updated_at = NOW()
         WHERE id = ${consultationId}
       `;
+      if (auth.role === "hrd" && existing.user_id !== auth.id) {
+        await notifyUsers([
+          {
+            userId: existing.user_id,
+            category: "care",
+            title: `Chat Closed: ${existing.subject}`,
+            message: "HR Admin has closed this HR Care conversation.",
+            targetTab: "care",
+          },
+        ]);
+      } else {
+        await notifyAllHrd(
+          {
+            category: "care",
+            title: `Chat Closed: ${existing.subject}`,
+            message: "The employee has closed this HR Care conversation.",
+            targetTab: "hrd",
+            targetSubTab: "consultations",
+          },
+          auth.id
+        );
+      }
       return NextResponse.json({
-        message: "Consultation / feedback closed.",
+        message: "Chat conversation closed.",
       });
     }
 

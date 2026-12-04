@@ -2,25 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  CalendarClock,
-  Check,
-  Eye,
   EyeOff,
-  HeartHandshake,
-  Shield,
-  X,
+  MessageCircle,
+  XCircle,
 } from "lucide-react";
-import type {
-  ConsultationStatus,
-  HrConsultationRecord,
-} from "@/lib/types";
-import { MEETING_CHANNEL_LABELS } from "@/lib/types";
+import type { HrConsultationRecord } from "@/lib/types";
 import { formatDateID } from "@/lib/time";
 import { fetchWithCache, getCached, invalidateCache } from "@/lib/clientCache";
 import {
   ConsultationModeBadge,
   ConsultationStatusBadge,
 } from "./StatusBadge";
+import { HrCareChatModal } from "./HrCareChatModal";
 
 interface HrdConsultationsTabProps {
   onFeedback: (fb: { type: "success" | "error"; text: string }) => void;
@@ -45,12 +38,6 @@ export function HrdConsultationsTab({
   const [loading, setLoading] = useState(() => !initialCached);
 
   const [selected, setSelected] = useState<HrConsultationRecord | null>(null);
-  const [formStatus, setFormStatus] = useState<ConsultationStatus>("in_review");
-  const [hrResponse, setHrResponse] = useState("");
-  const [scheduledDate, setScheduledDate] = useState("");
-  const [scheduledTime, setScheduledTime] = useState("");
-  const [meetingRoom, setMeetingRoom] = useState("");
-  const [saving, setSaving] = useState(false);
 
   const loadConsultations = useCallback(
     async (force = false) => {
@@ -87,56 +74,24 @@ export function HrdConsultationsTab({
     loadConsultations();
   }, [loadConsultations]);
 
-  function openModal(item: HrConsultationRecord) {
-    setSelected(item);
-    setFormStatus(
-      item.status === "open"
-        ? item.entry_type === "appointment"
-          ? "scheduled"
-          : "resolved"
-        : item.status
-    );
-    setHrResponse(item.hr_response || "");
-    setScheduledDate(item.scheduled_date || item.preferred_date || "");
-    setScheduledTime(item.scheduled_time || item.preferred_time || "");
-    setMeetingRoom(item.meeting_link_or_room || "");
-  }
-
-  async function handleSaveResponse(e: React.FormEvent) {
-    e.preventDefault();
-    if (!selected) return;
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/consultations/${selected.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: formStatus,
-          hr_response: hrResponse,
-          scheduled_date:
-            selected.entry_type === "appointment" ? scheduledDate || null : null,
-          scheduled_time:
-            selected.entry_type === "appointment" ? scheduledTime || null : null,
-          meeting_link_or_room:
-            selected.entry_type === "appointment" ? meetingRoom || null : null,
-        }),
+  async function handleQuickClose(item: HrConsultationRecord) {
+    const res = await fetch(`/api/consultations/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "close" }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      onFeedback({
+        type: "error",
+        text: data.error || "Failed to close chat.",
       });
-      const data = await res.json();
-      if (!res.ok) {
-        onFeedback({
-          type: "error",
-          text: data.error || "Failed to save HR response.",
-        });
-        return;
-      }
-      onFeedback({ type: "success", text: data.message });
-      setSelected(null);
-      invalidateCache("/api/consultations");
-      await loadConsultations(true);
-      onUpdated();
-    } finally {
-      setSaving(false);
+      return;
     }
+    onFeedback({ type: "success", text: data.message });
+    invalidateCache("/api/consultations");
+    await loadConsultations(true);
+    onUpdated();
   }
 
   const openCount = items.filter(
@@ -313,18 +268,32 @@ export function HrdConsultationsTab({
                       <ConsultationStatusBadge status={item.status} />
                     </td>
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => openModal(item)}
-                        className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer ${
-                          item.status === "open" || item.status === "in_review"
-                            ? "bg-indigo-600 hover:bg-indigo-700 text-white"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                        }`}
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        {item.status === "open" ? "Respond" : "Manage"}
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelected(item)}
+                          className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer ${
+                            item.status !== "closed"
+                              ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                              : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          {item.status === "closed"
+                            ? `View (${item.message_count ?? 1})`
+                            : `Chat (${item.message_count ?? 1})`}
+                        </button>
+                        {item.status !== "closed" && (
+                          <button
+                            type="button"
+                            title="Close Chat"
+                            onClick={() => handleQuickClose(item)}
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -334,165 +303,18 @@ export function HrdConsultationsTab({
         </div>
       </div>
 
-      {/* HR Respond / Schedule Modal */}
+      {/* Unlimited Two-Way HR Care Chat & Schedule Modal */}
       {selected && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden border border-slate-200 max-h-[90vh] flex flex-col">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-pink-50 text-pink-600 flex items-center justify-center">
-                  <HeartHandshake className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">
-                    {selected.is_anonymous
-                      ? "Anonymous Employee"
-                      : `${selected.employee_name} (${selected.employee_code})`}
-                  </h4>
-                  <p className="text-xs text-slate-500">
-                    {selected.is_anonymous
-                      ? "Confidential — Identity Hidden"
-                      : `${selected.position} • ${selected.department}`}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSaveResponse}
-              className="p-6 overflow-y-auto space-y-4 text-sm"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <ConsultationModeBadge mode={selected.mode} />
-                <ConsultationStatusBadge status={selected.status} />
-                {selected.is_anonymous && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[11px] font-bold">
-                    <Shield className="w-3 h-3" />
-                    Anonymous Mode
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <p className="text-xs font-bold text-slate-500 uppercase mb-1">
-                  {selected.subject}
-                </p>
-                <p className="text-sm text-slate-800 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 whitespace-pre-wrap leading-relaxed">
-                  {selected.message}
-                </p>
-              </div>
-
-              {selected.entry_type === "appointment" && (
-                <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3.5 space-y-3 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-indigo-900 inline-flex items-center gap-1.5">
-                      <CalendarClock className="w-4 h-4" />
-                      Appointment Schedule
-                    </span>
-                    {selected.meeting_channel && (
-                      <span className="text-[11px] font-semibold text-indigo-700">
-                        {MEETING_CHANNEL_LABELS[selected.meeting_channel]}
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">
-                        Confirmed Date
-                      </label>
-                      <input
-                        type="date"
-                        value={scheduledDate}
-                        onChange={(e) => setScheduledDate(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">
-                        Confirmed Time (WITA)
-                      </label>
-                      <input
-                        type="time"
-                        value={scheduledTime}
-                        onChange={(e) => setScheduledTime(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Meeting Room or Video Call Link
-                    </label>
-                    <input
-                      type="text"
-                      value={meetingRoom}
-                      onChange={(e) => setMeetingRoom(e.target.value)}
-                      placeholder="e.g. HR Private Room 2F or https://meet.google.com/..."
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Status
-                </label>
-                <select
-                  value={formStatus}
-                  onChange={(e) =>
-                    setFormStatus(e.target.value as ConsultationStatus)
-                  }
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-                >
-                  <option value="open">Open</option>
-                  <option value="in_review">In Review</option>
-                  <option value="scheduled">Scheduled (Appointment Confirmed)</option>
-                  <option value="resolved">Resolved</option>
-                  <option value="closed">Closed</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Private HR Response
-                </label>
-                <textarea
-                  rows={3}
-                  value={hrResponse}
-                  onChange={(e) => setHrResponse(e.target.value)}
-                  placeholder="Write a supportive response or follow-up note for the employee..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSelected(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Check className="w-4 h-4" />
-                  {saving ? "Saving..." : "Save Response"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <HrCareChatModal
+          consultation={selected}
+          viewerRole="hrd"
+          onCloseModal={() => setSelected(null)}
+          onChanged={() => {
+            invalidateCache("/api/consultations");
+            void loadConsultations(true);
+            onUpdated();
+          }}
+        />
       )}
     </div>
   );

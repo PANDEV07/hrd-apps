@@ -9,6 +9,7 @@ import {
   HeartHandshake,
   Lock,
   MapPin,
+  MessageCircle,
   MessageSquareHeart,
   Send,
   Shield,
@@ -30,6 +31,7 @@ import {
   ConsultationModeBadge,
   ConsultationStatusBadge,
 } from "./StatusBadge";
+import { HrCareChatModal } from "./HrCareChatModal";
 
 interface HrCareSectionProps {
   user: UserProfile;
@@ -98,6 +100,9 @@ export function HrCareSection({ user, onUpdated }: HrCareSectionProps) {
   const [loading, setLoading] = useState(() => !initialCached);
   const [filterType, setFilterType] = useState<"all" | ConsultationEntryType>(
     "all"
+  );
+  const [activeChat, setActiveChat] = useState<HrConsultationRecord | null>(
+    null
   );
 
   const loadItems = useCallback(
@@ -608,14 +613,24 @@ export function HrCareSection({ user, onUpdated }: HrCareSectionProps) {
                     <span className="text-[11px] text-slate-400">
                       {formatDateID(item.created_at)}
                     </span>
-                    {item.status === "open" && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveChat(item)}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded-lg cursor-pointer"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      {item.status === "closed"
+                        ? `View Chat (${item.message_count ?? 1})`
+                        : `Open Chat (${item.message_count ?? 1})`}
+                    </button>
+                    {item.status !== "closed" && (
                       <button
                         type="button"
                         onClick={() => handleCloseItem(item.id)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg cursor-pointer"
                       >
-                        <XCircle className="w-3 h-3" />
-                        Close
+                        <XCircle className="w-3.5 h-3.5" />
+                        Close Chat
                       </button>
                     )}
                   </div>
@@ -689,6 +704,19 @@ export function HrCareSection({ user, onUpdated }: HrCareSectionProps) {
           )}
         </div>
       </div>
+
+      {activeChat && (
+        <HrCareChatModal
+          consultation={activeChat}
+          viewerRole="employee"
+          onCloseModal={() => setActiveChat(null)}
+          onChanged={() => {
+            invalidateCache("/api/consultations");
+            void loadItems(true);
+            onUpdated();
+          }}
+        />
+      )}
     </div>
   );
 }

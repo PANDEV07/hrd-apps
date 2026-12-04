@@ -4,20 +4,28 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   Calendar,
+  CalendarDays,
   CheckCircle2,
   ClipboardList,
   Clock,
   FileEdit,
   FileText,
   Paperclip,
+  Plus,
   Send,
+  Sparkles,
   Stethoscope,
   Timer,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
-import type { HrRequestRecord, RequestType, UserProfile } from "@/lib/types";
+import type {
+  HrRequestRecord,
+  PublicHolidayRecord,
+  RequestType,
+  UserProfile,
+} from "@/lib/types";
 import { REQUEST_TYPE_LABELS } from "@/lib/types";
 import {
   calculateInclusiveDays,
@@ -42,7 +50,8 @@ const LEAVE_TYPE_OPTIONS: Array<{
   {
     value: "cuti",
     label: "Leave Request",
-    description: "Annual, marriage, maternity, bereavement, or personal leave",
+    description:
+      "Annual, religious holiday, marriage, maternity, bereavement, or personal leave",
   },
   {
     value: "sakit",
@@ -75,6 +84,7 @@ const LEAVE_TYPE_OPTIONS: Array<{
 const CATEGORIES_BY_TYPE: Record<RequestType, string[]> = {
   cuti: [
     "Annual Leave",
+    "Religious Holiday Leave",
     "Personal Leave",
     "Marriage Leave",
     "Maternity Leave",
@@ -108,6 +118,24 @@ const CATEGORIES_BY_TYPE: Record<RequestType, string[]> = {
     "App / Device Issue",
   ],
 };
+
+const RELIGION_BADGE_STYLES: Record<string, string> = {
+  Islam: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  Christian: "bg-sky-50 text-sky-700 border-sky-200",
+  Hindu: "bg-amber-50 text-amber-700 border-amber-200",
+  Buddhist: "bg-violet-50 text-violet-700 border-violet-200",
+  Confucian: "bg-rose-50 text-rose-700 border-rose-200",
+  National: "bg-slate-100 text-slate-600 border-slate-200",
+};
+
+const RELIGION_OPTIONS = [
+  "Islam",
+  "Christian",
+  "Hindu",
+  "Buddhist",
+  "Confucian",
+  "National",
+];
 
 function computeHours(startHHMM: string, endHHMM: string): number {
   if (!startHHMM || !endHHMM) return 0;
@@ -154,6 +182,33 @@ export function RequestFormSection({
     data: string;
   } | null>(null);
   const [loadingAttachment, setLoadingAttachment] = useState(false);
+
+  // Yearly Public & Religious Holidays state
+  const defaultHolidayYear = Number(today.slice(0, 4)) || 2026;
+  const [holidayYear, setHolidayYear] = useState<number>(defaultHolidayYear);
+  const holidayCacheUrl = `/api/holidays?year=${holidayYear}`;
+  const initialHolidayCached = getCached<{
+    holidays?: PublicHolidayRecord[];
+    availableYears?: number[];
+  }>(holidayCacheUrl);
+  const [holidays, setHolidays] = useState<PublicHolidayRecord[]>(
+    () => initialHolidayCached?.holidays || []
+  );
+  const [availableYears, setAvailableYears] = useState<number[]>(
+    () => initialHolidayCached?.availableYears || [2025, 2026, 2027, 2028]
+  );
+  const [loadingHolidays, setLoadingHolidays] = useState(
+    () => !initialHolidayCached
+  );
+  const [holidayFilter, setHolidayFilter] = useState<"all" | "religious">(
+    "all"
+  );
+  const [showAddHoliday, setShowAddHoliday] = useState(false);
+  const [newHolidayDate, setNewHolidayDate] = useState(`${defaultHolidayYear}-01-01`);
+  const [newHolidayName, setNewHolidayName] = useState("");
+  const [newHolidayReligion, setNewHolidayReligion] = useState("Islam");
+  const [savingHoliday, setSavingHoliday] = useState(false);
+  const [holidayError, setHolidayError] = useState<string | null>(null);
 
   const applyDefaultsForType = useCallback((nextType: RequestType) => {
     setRequestType(nextType);
@@ -233,6 +288,112 @@ export function RequestFormSection({
   useEffect(() => {
     loadRequests();
   }, [loadRequests]);
+
+  const loadHolidays = useCallback(
+    async (targetYear: number, force = false) => {
+      const url = `/api/holidays?year=${targetYear}`;
+      const cached = !force
+        ? getCached<{
+            holidays?: PublicHolidayRecord[];
+            availableYears?: number[];
+          }>(url)
+        : null;
+      if (cached?.holidays) {
+        setHolidays(cached.holidays);
+        if (cached.availableYears?.length) {
+          setAvailableYears(cached.availableYears);
+        }
+        setLoadingHolidays(false);
+      } else if (!force) {
+        setLoadingHolidays(true);
+      }
+      try {
+        const data = await fetchWithCache<{
+          holidays?: PublicHolidayRecord[];
+          availableYears?: number[];
+        }>(url, { force });
+        if (data?.holidays) {
+          setHolidays(data.holidays);
+        }
+        if (data?.availableYears?.length) {
+          setAvailableYears(data.availableYears);
+        }
+      } finally {
+        setLoadingHolidays(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    loadHolidays(holidayYear);
+  }, [holidayYear, loadHolidays]);
+
+  function handleUseHolidayForLeave(h: PublicHolidayRecord) {
+    setRequestType("cuti");
+    setSubCategory("Religious Holiday Leave");
+    setStartDate(h.holiday_date);
+    setEndDate(h.holiday_date);
+    setReason(
+      h.is_religious
+        ? `Religious holiday leave for ${h.name} (${h.religion})`
+        : `Public holiday leave for ${h.name}`
+    );
+    setFeedback({
+      type: "success",
+      text: `Pre-filled Religious Holiday Leave for ${h.name} (${formatDateID(h.holiday_date)}). Review and click Submit.`,
+    });
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  async function handleAddHoliday(e: React.FormEvent) {
+    e.preventDefault();
+    setHolidayError(null);
+    if (!newHolidayDate || !newHolidayName.trim()) {
+      setHolidayError("Please provide both date and holiday name.");
+      return;
+    }
+    setSavingHoliday(true);
+    try {
+      const res = await fetch("/api/holidays", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          holiday_date: newHolidayDate,
+          name: newHolidayName.trim(),
+          religion: newHolidayReligion,
+          is_religious: newHolidayReligion !== "National",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setHolidayError(data.error || "Failed to save holiday.");
+        return;
+      }
+      const addedYear = Number(newHolidayDate.slice(0, 4)) || holidayYear;
+      invalidateCache("/api/holidays");
+      setNewHolidayName("");
+      setShowAddHoliday(false);
+      if (addedYear !== holidayYear) {
+        setHolidayYear(addedYear);
+      } else {
+        await loadHolidays(holidayYear, true);
+      }
+    } finally {
+      setSavingHoliday(false);
+    }
+  }
+
+  async function handleDeleteHoliday(id: number) {
+    if (!confirm("Remove this public holiday from the calendar?")) return;
+    const res = await fetch(`/api/holidays?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      invalidateCache("/api/holidays");
+      await loadHolidays(holidayYear, true);
+    }
+  }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -812,8 +973,14 @@ export function RequestFormSection({
                   deducted after final HR approval.
                 </li>
                 <li>
-                  • Marriage, maternity, and bereavement leave do not deduct
-                  from your annual leave balance.
+                  • <strong>Religious Holiday Leave</strong>, marriage,
+                  maternity, and bereavement leave do not deduct from your
+                  annual leave balance.
+                </li>
+                <li>
+                  • Click <strong>Use Date</strong> on any holiday in the{" "}
+                  <strong>Public &amp; Religious Holidays</strong> calendar
+                  below to pre-fill your leave request automatically.
                 </li>
               </ul>
             )}
@@ -877,6 +1044,214 @@ export function RequestFormSection({
                 </li>
               </ul>
             )}
+          </div>
+
+          {/* Public & Religious Holidays Calendar (Dynamic Yearly Dates) */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div className="p-5 border-b border-slate-100 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200/70 flex items-center justify-center text-amber-600 shrink-0">
+                    <CalendarDays className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Public &amp; Religious Holidays
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Annual shifting calendar ({holidayYear})
+                    </p>
+                  </div>
+                </div>
+                {user.role === "hrd" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddHoliday((prev) => !prev);
+                      setNewHolidayDate(`${holidayYear}-01-01`);
+                      setHolidayError(null);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {showAddHoliday ? "Close" : "Add"}
+                  </button>
+                )}
+              </div>
+
+              {/* Year switcher & Religious filter */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1">
+                  {availableYears.map((yr) => (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => setHolidayYear(yr)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        holidayYear === yr
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {yr}
+                    </button>
+                  ))}
+                </div>
+                <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setHolidayFilter("all")}
+                    className={`px-2 py-0.5 rounded-md transition cursor-pointer ${
+                      holidayFilter === "all"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHolidayFilter("religious")}
+                    className={`px-2 py-0.5 rounded-md transition cursor-pointer ${
+                      holidayFilter === "religious"
+                        ? "bg-white text-amber-700 shadow-xs"
+                        : "text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    Religious
+                  </button>
+                </div>
+              </div>
+
+              {/* HR Admin Inline Add Holiday Form */}
+              {user.role === "hrd" && showAddHoliday && (
+                <form
+                  onSubmit={handleAddHoliday}
+                  className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5"
+                >
+                  <p className="text-[11px] font-bold text-slate-700">
+                    Add Yearly Public / Religious Holiday
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="date"
+                      required
+                      value={newHolidayDate}
+                      onChange={(e) => setNewHolidayDate(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <select
+                      value={newHolidayReligion}
+                      onChange={(e) => setNewHolidayReligion(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      {RELIGION_OPTIONS.map((rel) => (
+                        <option key={rel} value={rel}>
+                          {rel}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={newHolidayName}
+                    onChange={(e) => setNewHolidayName(e.target.value)}
+                    placeholder="Holiday name (e.g. Hari Raya Galungan)"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  {holidayError && (
+                    <p className="text-[11px] text-rose-600 font-medium">
+                      {holidayError}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={savingHoliday}
+                    className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    {savingHoliday ? "Saving..." : "Save Holiday"}
+                  </button>
+                </form>
+              )}
+            </div>
+
+            <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100">
+              {loadingHolidays ? (
+                <div className="p-6 text-center text-xs text-slate-400">
+                  Loading {holidayYear} holidays...
+                </div>
+              ) : (
+                (() => {
+                  const visibleHolidays = holidays.filter((h) =>
+                    holidayFilter === "religious" ? h.is_religious : true
+                  );
+                  if (visibleHolidays.length === 0) {
+                    return (
+                      <div className="p-6 text-center text-xs text-slate-400">
+                        No holidays recorded for {holidayYear}.
+                      </div>
+                    );
+                  }
+                  return visibleHolidays.map((h) => {
+                    const isPast = h.holiday_date < today;
+                    const badgeStyle =
+                      RELIGION_BADGE_STYLES[h.religion] ||
+                      RELIGION_BADGE_STYLES.National;
+                    return (
+                      <div
+                        key={h.id}
+                        className={`px-4 py-3 flex items-start justify-between gap-2.5 hover:bg-slate-50/80 transition ${
+                          isPast ? "opacity-65" : ""
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-bold text-indigo-700">
+                              {formatDateID(h.holiday_date)}
+                            </span>
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${badgeStyle}`}
+                            >
+                              {h.religion}
+                            </span>
+                          </div>
+                          <p className="text-xs font-semibold text-slate-800 mt-0.5 leading-snug">
+                            {h.name}
+                          </p>
+                          {h.note && (
+                            <p className="text-[10px] text-slate-500 mt-0.5">
+                              {h.note}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handleUseHolidayForLeave(h)}
+                            title="Pre-fill Religious Holiday Leave for this date"
+                            className="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-800 text-[10px] font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            Use Date
+                          </button>
+                          {user.role === "hrd" && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteHoliday(h.id)}
+                              title="Delete holiday"
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  });
+                })()
+              )}
+            </div>
           </div>
         </div>
       </div>
