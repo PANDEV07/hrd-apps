@@ -1,8 +1,15 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
+}
+
+html.dark {
+  color-scheme: dark;
+  --background: #0b1120;
+  --foreground: #f1f5f9;
 }
 
 body {
@@ -30,6 +37,275 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+/* ============================================================================
+   Comprehensive Dark Mode Surface, Border, Input & Soft-Badge Tokens
+   ============================================================================ */
+html.dark body {
+  background-color: #0b1120;
+  color: #f1f5f9;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Page canvas & containers */
+html.dark .bg-slate-50 {
+  background-color: #0b1120;
+}
+
+html.dark .bg-white {
+  background-color: #111827;
+}
+
+html.dark .bg-white\/90 {
+  background-color: rgba(17, 24, 39, 0.9);
+}
+
+html.dark .bg-white\/95 {
+  background-color: rgba(17, 24, 39, 0.95);
+}
+
+/* Keep primary CTA button on gradient hero banners crisp */
+html.dark .bg-white.text-indigo-700 {
+  background-color: #ffffff;
+  color: #4338ca;
+}
+
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/40,
+html.dark .bg-slate-100 {
+  background-color: #1e293b;
+}
+
+/* Borders & Dividers */
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/70 {
+  border-color: #1f2937;
+}
+
+html.dark .border-slate-300 {
+  border-color: #334155;
+}
+
+html.dark .divide-slate-100 > :not(:first-child) {
+  border-color: #1f2937;
+}
+
+/* Text hierarchy */
+html.dark .text-slate-900 {
+  color: #f1f5f9;
+}
+
+html.dark .text-slate-800 {
+  color: #e2e8f0;
+}
+
+html.dark .text-slate-700 {
+  color: #cbd5e1;
+}
+
+html.dark .text-slate-600 {
+  color: #94a3b8;
+}
+
+html.dark .text-slate-500 {
+  color: #94a3b8;
+}
+
+/* Hover states */
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-50\/50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-100\/80:hover,
+html.dark .hover\:bg-slate-200:hover {
+  background-color: #1e293b;
+}
+
+html.dark .hover\:text-slate-900:hover,
+html.dark .hover\:text-slate-700:hover {
+  color: #f8fafc;
+}
+
+/* Form controls */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+/* Soft tinted surfaces & badges in Dark Mode */
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/80,
+html.dark .bg-indigo-50\/70,
+html.dark .bg-indigo-50\/60,
+html.dark .bg-indigo-50\/50,
+html.dark .bg-indigo-50\/40,
+html.dark .bg-indigo-50\/30 {
+  background-color: rgba(79, 70, 229, 0.18);
+}
+
+html.dark .border-indigo-100,
+html.dark .border-indigo-200,
+html.dark .border-indigo-200\/70,
+html.dark .border-indigo-300 {
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+html.dark .text-indigo-600,
+html.dark .text-indigo-700,
+html.dark .text-indigo-800,
+html.dark .text-indigo-900 {
+  color: #a5b4fc;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16);
+}
+
+html.dark .border-emerald-200,
+html.dark .border-emerald-300 {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-900,
+html.dark .text-emerald-950 {
+  color: #6ee7b7;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16);
+}
+
+html.dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+  color: #fcd34d;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.16);
+}
+
+html.dark .border-rose-200 {
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+html.dark .text-rose-600,
+html.dark .text-rose-700 {
+  color: #fda4af;
+}
+
+html.dark .bg-sky-50,
+html.dark .bg-sky-100 {
+  background-color: rgba(14, 165, 233, 0.16);
+}
+
+html.dark .border-sky-200 {
+  border-color: rgba(14, 165, 233, 0.35);
+}
+
+html.dark .text-sky-700,
+html.dark .text-sky-800 {
+  color: #7dd3fc;
+}
+
+html.dark .bg-purple-50,
+html.dark .bg-purple-50\/80,
+html.dark .bg-purple-50\/70,
+html.dark .bg-purple-100 {
+  background-color: rgba(168, 85, 247, 0.18);
+}
+
+html.dark .border-purple-200 {
+  border-color: rgba(168, 85, 247, 0.35);
+}
+
+html.dark .text-purple-700,
+html.dark .text-purple-800,
+html.dark .text-purple-900 {
+  color: #d8b4fe;
+}
+
+html.dark .bg-pink-50 {
+  background-color: rgba(236, 72, 153, 0.16);
+}
+
+html.dark .text-pink-600,
+html.dark .text-pink-700 {
+  color: #f9a8d4;
+}
+
+html.dark .bg-teal-50 {
+  background-color: rgba(20, 184, 166, 0.16);
+}
+
+html.dark .border-teal-200 {
+  border-color: rgba(20, 184, 166, 0.35);
+}
+
+html.dark .text-teal-600,
+html.dark .text-teal-700,
+html.dark .text-teal-800 {
+  color: #5eead4;
+}
+
+html.dark .bg-orange-50 {
+  background-color: rgba(249, 115, 22, 0.16);
+}
+
+html.dark .text-orange-700 {
+  color: #fdba74;
+}
+
+/* Keep printable official payslip always crisp white paper */
+html.dark #printable-payslip {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+html.dark #printable-payslip .text-slate-900,
+html.dark #printable-payslip .text-slate-800,
+html.dark #printable-payslip .text-slate-700 {
+  color: #0f172a;
+}
+
+html.dark #printable-payslip .text-slate-600,
+html.dark #printable-payslip .text-slate-500 {
+  color: #475569;
+}
+
+html.dark #printable-payslip .bg-slate-50 {
+  background-color: #f8fafc;
 }
 
 /* Clean PDF / Print styling specifically for Payslip printing */

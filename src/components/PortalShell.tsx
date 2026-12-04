@@ -15,7 +15,10 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Monitor,
+  Moon,
   ShieldCheck,
+  Sun,
   X,
 } from "lucide-react";
 import type {
@@ -28,6 +31,7 @@ import type {
 } from "@/lib/types";
 import { getJakartaDateString } from "@/lib/time";
 import { clearAllCache, prefetchUrl } from "@/lib/clientCache";
+import { applyTheme, getStoredTheme, type ThemePreference } from "@/lib/theme";
 import { LoginView } from "./LoginView";
 import { DashboardHome, type PortalTab } from "./DashboardHome";
 import { AttendanceSection } from "./AttendanceSection";
@@ -36,6 +40,7 @@ import { PayslipSection } from "./PayslipSection";
 import { OrgTeamSection } from "./OrgTeamSection";
 import { HrCareSection } from "./HrCareSection";
 import { NotificationBell } from "./NotificationBell";
+import { UserProfileMenu } from "./UserProfileMenu";
 import type { HrdSubTab } from "./HrdAdminSection";
 
 const HrdAdminSection = dynamic(
@@ -91,6 +96,11 @@ export function PortalShell() {
   const [hrdSubTab, setHrdSubTab] = useState<HrdSubTab>("approvals");
   const [notifRefreshKey, setNotifRefreshKey] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileTheme, setMobileTheme] = useState<ThemePreference>("light");
+
+  useEffect(() => {
+    setMobileTheme(getStoredTheme());
+  }, []);
 
   // Change password modal state
   const [showChangePw, setShowChangePw] = useState(false);
@@ -516,7 +526,38 @@ export function PortalShell() {
                 );
               })}
             </nav>
-            <div className="p-4 border-t border-slate-100 space-y-2">
+            <div className="p-4 border-t border-slate-100 space-y-2.5">
+              {/* Mobile Theme Switcher */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100">
+                {(
+                  [
+                    { id: "light", label: "Light", icon: Sun },
+                    { id: "dark", label: "Dark", icon: Moon },
+                    { id: "system", label: "System", icon: Monitor },
+                  ] as const
+                ).map((t) => {
+                  const Icon = t.icon;
+                  const active = mobileTheme === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setMobileTheme(t.id);
+                        applyTheme(t.id);
+                      }}
+                      className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        active
+                          ? "bg-white text-indigo-700 shadow-xs"
+                          : "text-slate-600"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -544,7 +585,7 @@ export function PortalShell() {
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Desktop Top Bar with User Profile, Password & Sign Out on Top Right */}
+        {/* Desktop Top Bar with Clickable User Profile Dropdown on Top Right */}
         <header className="no-print hidden lg:flex sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-6 py-2.5 items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm font-extrabold text-slate-900 leading-tight truncate">
@@ -557,40 +598,16 @@ export function PortalShell() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
-                {initials}
-              </div>
-              <div className="min-w-0 leading-tight">
-                <p className="text-xs font-bold text-slate-900 truncate max-w-[160px]">
-                  {user.name}
-                </p>
-                <p className="text-[10px] text-slate-500 truncate max-w-[160px]">
-                  {user.role === "hrd" ? "HR Admin" : user.position}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
+            <UserProfileMenu
+              user={user}
+              companyName={session.settings?.company_name || "NusantaraHR"}
+              onNavigate={(tab) => handleNavigate(tab)}
+              onOpenChangePassword={() => {
                 setShowChangePw(true);
                 setPwFeedback(null);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              Password
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
-            </button>
+              onLogout={handleLogout}
+            />
           </div>
         </header>
 
