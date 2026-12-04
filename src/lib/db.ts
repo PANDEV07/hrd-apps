@@ -51,12 +51,14 @@ export async function ensureDatabaseInitialized(): Promise<void> {
 
     // Fast 1-query check: skip all 30+ DDL statements if schema is already up-to-date
     const schemaCheck = await sql`
-      SELECT EXISTS (
-        SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public'
-          AND table_name = 'hr_requests'
-          AND column_name = 'manager_status'
-      ) AS ready
+      SELECT
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'hr_requests'
+            AND column_name = 'manager_status'
+        )
+        AND to_regclass('public.hr_consultations') IS NOT NULL AS ready
     `;
     if ((schemaCheck[0] as { ready?: boolean })?.ready) {
       return;
@@ -246,6 +248,38 @@ export async function ensureDatabaseInitialized(): Promise<void> {
         published_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         UNIQUE (user_id, period_month)
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS hr_consultations (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        entry_type VARCHAR(24) NOT NULL DEFAULT 'feedback' CHECK (
+          entry_type IN ('appointment', 'feedback')
+        ),
+        mode VARCHAR(30) NOT NULL DEFAULT 'curhat' CHECK (
+          mode IN ('curhat', 'administrative', 'workplace_issue', 'career', 'other')
+        ),
+        is_anonymous BOOLEAN NOT NULL DEFAULT FALSE,
+        subject VARCHAR(160) NOT NULL,
+        message TEXT NOT NULL,
+        preferred_date DATE,
+        preferred_time VARCHAR(10),
+        meeting_channel VARCHAR(24) CHECK (
+          meeting_channel IN ('in_person', 'online_call', 'online_chat') OR meeting_channel IS NULL
+        ),
+        status VARCHAR(24) NOT NULL DEFAULT 'open' CHECK (
+          status IN ('open', 'scheduled', 'in_review', 'resolved', 'closed')
+        ),
+        hr_response TEXT,
+        scheduled_date DATE,
+        scheduled_time VARCHAR(10),
+        meeting_link_or_room VARCHAR(255),
+        handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        handled_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
 

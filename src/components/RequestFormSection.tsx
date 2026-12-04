@@ -237,17 +237,57 @@ export function RequestFormSection({
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
+    if (file.size > 10 * 1024 * 1024) {
       setFeedback({
         type: "error",
-        text: "Maximum attachment size is 2 MB.",
+        text: "Maximum attachment size is 10 MB.",
       });
       return;
     }
+
     const reader = new FileReader();
     reader.onload = () => {
+      const rawDataUrl = String(reader.result);
+
+      // Auto-optimize large images (>1.2 MB) so up to 10 MB photos upload reliably & quickly
+      if (file.type.startsWith("image/") && file.size > 1.2 * 1024 * 1024) {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1920;
+          let width = img.width;
+          let height = img.height;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const optimized = canvas.toDataURL("image/jpeg", 0.82);
+            setAttachmentName(file.name);
+            setAttachmentData(optimized);
+            setFeedback(null);
+            return;
+          }
+          setAttachmentName(file.name);
+          setAttachmentData(rawDataUrl);
+          setFeedback(null);
+        };
+        img.onerror = () => {
+          setAttachmentName(file.name);
+          setAttachmentData(rawDataUrl);
+          setFeedback(null);
+        };
+        img.src = rawDataUrl;
+        return;
+      }
+
       setAttachmentName(file.name);
-      setAttachmentData(String(reader.result));
+      setAttachmentData(rawDataUrl);
       setFeedback(null);
     };
     reader.readAsDataURL(file);
@@ -658,10 +698,10 @@ export function RequestFormSection({
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                 {requestType === "sakit"
-                  ? "Medical Certificate / Doctor's Note (Optional, max 2 MB)"
+                  ? "Medical Certificate / Doctor's Note (Optional, max 10 MB)"
                   : isCorrection
-                    ? "Supporting Proof / Screenshot (Optional, max 2 MB)"
-                    : "Supporting Document (Optional, max 2 MB)"}
+                    ? "Supporting Proof / Screenshot (Optional, max 10 MB)"
+                    : "Supporting Document (Optional, max 10 MB)"}
               </label>
               {attachmentName ? (
                 <div className="flex items-center justify-between p-3 rounded-xl bg-indigo-50 border border-indigo-200">
@@ -689,7 +729,7 @@ export function RequestFormSection({
                     Click to upload photo or PDF
                   </span>
                   <span className="text-[11px] text-slate-400 mt-0.5">
-                    JPG, PNG, or PDF up to 2 MB
+                    JPG, PNG, or PDF up to 10 MB
                   </span>
                   <input
                     type="file"

@@ -4,6 +4,8 @@ import { CheckCircle2, Clock, MinusCircle, XCircle } from "lucide-react";
 import type {
   AnnouncementCategory,
   AttendanceApprovalStatus,
+  ConsultationMode,
+  ConsultationStatus,
   PayrollStatus,
   RequestStatus,
   RequestType,
@@ -12,6 +14,8 @@ import type {
 import {
   ANNOUNCEMENT_CATEGORY_LABELS,
   ATTENDANCE_APPROVAL_LABELS,
+  CONSULTATION_MODE_LABELS,
+  CONSULTATION_STATUS_LABELS,
   PAYROLL_STATUS_LABELS,
   REQUEST_STATUS_LABELS,
   REQUEST_TYPE_LABELS,
@@ -319,6 +323,44 @@ export function AttendanceStatusBadge({
   return (
     <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
       Normal
+    </span>
+  );
+}
+
+export function ConsultationStatusBadge({
+  status,
+}: {
+  status: ConsultationStatus;
+}) {
+  const styles: Record<ConsultationStatus, string> = {
+    open: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    in_review: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    scheduled: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+    resolved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    closed: "bg-slate-100 text-slate-600 ring-slate-500/20",
+  };
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[status] || styles.open}`}
+    >
+      {CONSULTATION_STATUS_LABELS[status] || status}
+    </span>
+  );
+}
+
+export function ConsultationModeBadge({ mode }: { mode: ConsultationMode }) {
+  const styles: Record<ConsultationMode, string> = {
+    curhat: "bg-pink-50 text-pink-700 ring-pink-600/20",
+    administrative: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+    workplace_issue: "bg-orange-50 text-orange-700 ring-orange-600/20",
+    career: "bg-teal-50 text-teal-700 ring-teal-600/20",
+    other: "bg-slate-100 text-slate-700 ring-slate-500/20",
+  };
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${styles[mode] || styles.other}`}
+    >
+      {CONSULTATION_MODE_LABELS[mode] || mode}
     </span>
   );
 }

@@ -31,6 +31,51 @@ export type AnnouncementCategory = "info" | "penting" | "acara";
 
 export type PayrollStatus = "draft" | "published" | "paid";
 
+export type ConsultationEntryType = "appointment" | "feedback";
+
+export type ConsultationMode =
+  | "curhat"
+  | "administrative"
+  | "workplace_issue"
+  | "career"
+  | "other";
+
+export type ConsultationStatus =
+  | "open"
+  | "scheduled"
+  | "in_review"
+  | "resolved"
+  | "closed";
+
+export type MeetingChannel = "in_person" | "online_call" | "online_chat";
+
+export interface HrConsultationRecord {
+  id: number;
+  user_id: number | null;
+  employee_name?: string;
+  employee_code?: string;
+  department?: string;
+  position?: string;
+  entry_type: ConsultationEntryType;
+  mode: ConsultationMode;
+  is_anonymous: boolean;
+  subject: string;
+  message: string;
+  preferred_date: string | null;
+  preferred_time: string | null;
+  meeting_channel: MeetingChannel | null;
+  status: ConsultationStatus;
+  hr_response: string | null;
+  scheduled_date: string | null;
+  scheduled_time: string | null;
+  meeting_link_or_room: string | null;
+  handled_by: number | null;
+  handler_name?: string | null;
+  handled_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface UserProfile {
   id: number;
   employee_code: string;
@@ -234,6 +279,28 @@ export const WORK_MODE_LABELS: Record<WorkMode, string> = {
   WFO: "WFO",
   WFH: "WFH",
   Dinas: "Field Duty",
+};
+
+export const CONSULTATION_MODE_LABELS: Record<ConsultationMode, string> = {
+  curhat: "Safe Talk / Counseling",
+  administrative: "Administrative & Policy",
+  workplace_issue: "Workplace / Team Issue",
+  career: "Career & Development",
+  other: "Other",
+};
+
+export const CONSULTATION_STATUS_LABELS: Record<ConsultationStatus, string> = {
+  open: "Open",
+  scheduled: "Scheduled",
+  in_review: "In Review",
+  resolved: "Resolved",
+  closed: "Closed",
+};
+
+export const MEETING_CHANNEL_LABELS: Record<MeetingChannel, string> = {
+  in_person: "In-Person (HR Office)",
+  online_call: "Online Video / Voice Call",
+  online_chat: "Private Online Chat",
 };
 
 export function formatRupiah(amount: number | null | undefined): string {

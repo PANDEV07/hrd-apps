@@ -10,6 +10,7 @@ import {
   Camera,
   CheckCircle2,
   GitFork,
+  HeartHandshake,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -33,6 +34,7 @@ import { AttendanceSection } from "./AttendanceSection";
 import { RequestFormSection } from "./RequestFormSection";
 import { PayslipSection } from "./PayslipSection";
 import { OrgTeamSection } from "./OrgTeamSection";
+import { HrCareSection } from "./HrCareSection";
 
 const HrdAdminSection = dynamic(
   () => import("./HrdAdminSection").then((m) => m.HrdAdminSection),
@@ -67,6 +69,7 @@ interface SessionData {
     hrd: {
       pendingRequests: number;
       pendingAttendances?: number;
+      openConsultations?: number;
       presentToday: number;
       totalEmployees: number;
     } | null;
@@ -137,6 +140,8 @@ export function PortalShell() {
         prefetchUrl("/api/requests?scope=mine");
       } else if (tab === "payslip") {
         prefetchUrl("/api/payrolls?scope=mine");
+      } else if (tab === "care") {
+        prefetchUrl("/api/consultations?scope=mine");
       } else if (tab === "org") {
         prefetchUrl("/api/org");
         if ((session.summary?.team?.directReportsCount || 0) > 0) {
@@ -147,6 +152,7 @@ export function PortalShell() {
         prefetchUrl("/api/requests?scope=all&type=all&status=all");
         prefetchUrl(`/api/attendance?scope=all&month=${encodeURIComponent(month)}`);
         prefetchUrl("/api/employees");
+        prefetchUrl("/api/consultations?scope=all&entry_type=all&status=all");
       }
     },
     [session?.user, session?.summary?.team?.directReportsCount]
@@ -160,6 +166,7 @@ export function PortalShell() {
       prefetchUrl(`/api/attendance?scope=mine&month=${encodeURIComponent(month)}`);
       prefetchUrl("/api/requests?scope=mine");
       prefetchUrl("/api/payrolls?scope=mine");
+      prefetchUrl("/api/consultations?scope=mine");
       prefetchUrl("/api/org");
       if ((session.summary?.team?.directReportsCount || 0) > 0) {
         prefetchUrl("/api/requests?scope=team");
@@ -301,6 +308,12 @@ export function PortalShell() {
       icon: Banknote,
     },
     {
+      id: "care",
+      label: "HR Care",
+      shortLabel: "HR Care",
+      icon: HeartHandshake,
+    },
+    {
       id: "org",
       label:
         (session.summary?.team?.directReportsCount || 0) > 0
@@ -320,7 +333,8 @@ export function PortalShell() {
       icon: ShieldCheck,
       badge:
         (session.summary?.hrd?.pendingRequests || 0) +
-        (session.summary?.hrd?.pendingAttendances || 0),
+        (session.summary?.hrd?.pendingAttendances || 0) +
+        (session.summary?.hrd?.openConsultations || 0),
       hrdOnly: true,
     },
   ];
@@ -587,6 +601,10 @@ export function PortalShell() {
 
           {activeTab === "payslip" && (
             <PayslipSection user={user} settings={session.settings} />
+          )}
+
+          {activeTab === "care" && (
+            <HrCareSection user={user} onUpdated={loadSession} />
           )}
 
           {activeTab === "org" && (

@@ -1,0 +1,139 @@
+import { NextResponse } from "next/server";
+import { getSessionAuth } from "@/lib/auth";
+import { getSql } from "@/lib/db";
+import type { ConsultationStatus } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+const ALLOWED_STATUSES: ConsultationStatus[] = [
+  "open",
+  "scheduled",
+  "in_review",
+  "resolved",
+  "closed",
+];
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const auth = await getSessionAuth();
+    if (!auth) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    const consultationId = Number(id);
+    if (!Number.isInteger(consultationId) || consultationId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid consultation ID." },
+        { status: 400 }
+      );
+    }
+
+    const body = await request.json();
+    const sql = getSql();
+
+    const rows = await sql`
+      SELECT id, user_id, entry_type, status
+      FROM hr_consultations
+      WHERE id = ${consultationId}
+      LIMIT 1
+    `;
+    if (rows.length === 0) {
+      return NextResponse.json(
+        { error: "Consultation record not found." },
+        { status: 404 }
+      );
+    }
+    const existing = rows[0] as {
+      id: number;
+      user_id: number;
+      entry_type: string;
+      status: string;
+    };
+
+    // Employee closing / withdrawing their own submission
+    if (body.action === "close") {
+      if (existing.user_id !== auth.id && auth.role !== "hrd") {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      await sql`
+        UPDATE hr_consultations
+        SET status = 'closed', updated_at = NOW()
+        WHERE id = ${consultationId}
+      `;
+      return NextResponse.json({
+        message: "Consultation / feedback closed.",
+      });
+    }
+
+    // Only HR Admin can respond, schedule, or change status
+    if (auth.role !== "hrd") {
+      return NextResponse.json(
+        { error: "Only HR Admins can respond to consultations." },
+        { status: 403 }
+      );
+    }
+
+    const nextStatus = body.status as ConsultationStatus;
+    if (!ALLOWED_STATUSES.includes(nextStatus)) {
+      return NextResponse.json(
+        { error: "Invalid consultation status." },
+        { status: 400 }
+      );
+    }
+
+    const hrResponse =
+      typeof body.hr_response === "string"
+        ? body.hr_response.trim().slice(0, 2000) || null
+        : null;
+    const scheduledDate =
+      typeof body.scheduled_date === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(body.scheduled_date.trim())
+        ? body.scheduled_date.trim()
+        : null;
+    const scheduledTime =
+      typeof body.scheduled_time === "string" && body.scheduled_time.trim()
+        ? body.scheduled_time.trim().slice(0, 10)
+        : null;
+    const meetingLinkOrRoom =
+      typeof body.meeting_link_or_room === "string" &&
+      body.meeting_link_or_room.trim()
+        ? body.meeting_link_or_room.trim().slice(0, 255)
+        : null;
+
+    await sql`
+      UPDATE hr_consultations
+      SET
+        status = ${nextStatus},
+        hr_response = ${hrResponse},
+        scheduled_date = ${scheduledDate}::date,
+        scheduled_time = ${scheduledTime},
+        meeting_link_or_room = ${meetingLinkOrRoom},
+        handled_by = ${auth.id},
+        handled_at = NOW(),
+        updated_at = NOW()
+      WHERE id = ${consultationId}
+    `;
+
+    return NextResponse.json({
+      message:
+        nextStatus === "scheduled"
+          ? "HR consultation appointment confirmed & scheduled!"
+          : "HR response saved successfully.",
+    });
+  } catch (err) {
+    console.error("PATCH /api/consultations/[id] error:", err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to update consultation.",
+      },
+      { status: 500 }
+    );
+  }
+}

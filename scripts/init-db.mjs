@@ -204,6 +204,38 @@ async function main() {
     )
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS hr_consultations (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      entry_type VARCHAR(24) NOT NULL DEFAULT 'feedback' CHECK (
+        entry_type IN ('appointment', 'feedback')
+      ),
+      mode VARCHAR(30) NOT NULL DEFAULT 'curhat' CHECK (
+        mode IN ('curhat', 'administrative', 'workplace_issue', 'career', 'other')
+      ),
+      is_anonymous BOOLEAN NOT NULL DEFAULT FALSE,
+      subject VARCHAR(160) NOT NULL,
+      message TEXT NOT NULL,
+      preferred_date DATE,
+      preferred_time VARCHAR(10),
+      meeting_channel VARCHAR(24) CHECK (
+        meeting_channel IN ('in_person', 'online_call', 'online_chat') OR meeting_channel IS NULL
+      ),
+      status VARCHAR(24) NOT NULL DEFAULT 'open' CHECK (
+        status IN ('open', 'scheduled', 'in_review', 'resolved', 'closed')
+      ),
+      hr_response TEXT,
+      scheduled_date DATE,
+      scheduled_time VARCHAR(10),
+      meeting_link_or_room VARCHAR(255),
+      handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      handled_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
   const officeName = process.env.OFFICE_NAME || "Kantor Pusat Jakarta";
   const officeLat = Number(process.env.OFFICE_LAT || -6.175392);
   const officeLng = Number(process.env.OFFICE_LNG || 106.827153);
@@ -610,6 +642,8 @@ async function main() {
   await sql`CREATE INDEX IF NOT EXISTS idx_hr_requests_status_created ON hr_requests(status, created_at DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_payrolls_user_month ON payrolls(user_id, period_month DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_payrolls_month ON payrolls(period_month)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_hr_consultations_user ON hr_consultations(user_id, created_at DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_hr_consultations_status ON hr_consultations(status, created_at DESC)`;
 
   console.log("Inisialisasi & migrasi payroll Neon Postgres selesai!");
 }

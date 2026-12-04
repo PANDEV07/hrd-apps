@@ -274,9 +274,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (attachmentData && attachmentData.length > 2_800_000) {
+    if (attachmentData && attachmentData.length > 14_000_000) {
       return NextResponse.json(
-        { error: "Attachment size must not exceed 2 MB." },
+        { error: "Attachment size must not exceed 10 MB." },
         { status: 400 }
       );
     }

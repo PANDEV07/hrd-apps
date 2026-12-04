@@ -105,6 +105,7 @@ export async function GET() {
             SELECT
               (SELECT COUNT(*)::int FROM hr_requests WHERE status = 'pending_hr') AS pending_requests,
               (SELECT COUNT(*)::int FROM attendances WHERE approval_status = 'pending_hr') AS pending_attendances,
+              (SELECT COUNT(*)::int FROM hr_consultations WHERE status IN ('open', 'in_review')) AS open_consultations,
               (SELECT COUNT(*)::int FROM attendances WHERE work_date = ${today}::date AND clock_in_at IS NOT NULL) AS present_today,
               (SELECT COUNT(*)::int FROM users WHERE is_active = TRUE) AS total_employees
           `
@@ -129,6 +130,7 @@ export async function GET() {
     const h = (hrdRows[0] || null) as {
       pending_requests?: number;
       pending_attendances?: number;
+      open_consultations?: number;
       present_today?: number;
       total_employees?: number;
     } | null;
@@ -138,6 +140,7 @@ export async function GET() {
         ? {
             pendingRequests: h.pending_requests ?? 0,
             pendingAttendances: h.pending_attendances ?? 0,
+            openConsultations: h.open_consultations ?? 0,
             presentToday: h.present_today ?? 0,
             totalEmployees: h.total_employees ?? 0,
           }

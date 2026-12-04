@@ -10,6 +10,7 @@ import {
   Download,
   Eye,
   FileText,
+  HeartHandshake,
   KeyRound,
   LocateFixed,
   MapPin,
@@ -53,6 +54,7 @@ import {
   RequestTypeBadge,
 } from "./StatusBadge";
 import { HrdPayrollTab } from "./HrdPayrollTab";
+import { HrdConsultationsTab } from "./HrdConsultationsTab";
 
 interface HrdAdminSectionProps {
   currentUserId: number;
@@ -66,7 +68,12 @@ export function HrdAdminSection({
   onUpdated,
 }: HrdAdminSectionProps) {
   const [activeTab, setActiveTab] = useState<
-    "approvals" | "attendance" | "payroll" | "employees" | "announcements"
+    | "approvals"
+    | "attendance"
+    | "payroll"
+    | "consultations"
+    | "employees"
+    | "announcements"
   >("approvals");
 
   // Approvals state
@@ -727,6 +734,24 @@ export function HrdAdminSection({
         </button>
         <button
           type="button"
+          onMouseEnter={() =>
+            prefetchUrl("/api/consultations?scope=all&entry_type=all&status=all")
+          }
+          onClick={() => {
+            setActiveTab("consultations");
+            setFeedback(null);
+          }}
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+            activeTab === "consultations"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <HeartHandshake className="w-4 h-4 shrink-0" />
+          HR Care
+        </button>
+        <button
+          type="button"
           onMouseEnter={() => prefetchUrl("/api/employees")}
           onClick={() => {
             setActiveTab("employees");
@@ -1075,6 +1100,11 @@ export function HrdAdminSection({
       {/* TAB 2B: PAYROLL & PAYSLIPS */}
       {activeTab === "payroll" && (
         <HrdPayrollTab settings={settings} onFeedback={setFeedback} />
+      )}
+
+      {/* TAB 2C: HR CARE CONSULTATIONS & ANONYMOUS FEEDBACK */}
+      {activeTab === "consultations" && (
+        <HrdConsultationsTab onFeedback={setFeedback} onUpdated={onUpdated} />
       )}
 
       {/* TAB 3: EMPLOYEES & COMPANY SETTINGS */}

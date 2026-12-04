@@ -12,6 +12,7 @@ import {
   Download,
   Eye,
   FileEdit,
+  HeartHandshake,
   Megaphone,
   Pin,
   ShieldCheck,
@@ -43,6 +44,7 @@ export type PortalTab =
   | "attendance"
   | "leave"
   | "payslip"
+  | "care"
   | "org"
   | "hrd";
 
@@ -67,6 +69,7 @@ interface DashboardHomeProps {
     hrd: {
       pendingRequests: number;
       pendingAttendances?: number;
+      openConsultations?: number;
       presentToday: number;
       totalEmployees: number;
     } | null;
@@ -149,6 +152,13 @@ export function DashboardHome({
       icon: Banknote,
       iconStyle: "bg-sky-50 text-sky-600",
       onClick: () => onNavigate("payslip"),
+    },
+    {
+      title: "HR Care",
+      subtitle: "Consult & anonymous talk",
+      icon: HeartHandshake,
+      iconStyle: "bg-pink-50 text-pink-600",
+      onClick: () => onNavigate("care"),
     },
   ];
 
@@ -414,6 +424,13 @@ export function DashboardHome({
                 HR Attendance (Step 2):{" "}
                 <strong className="text-emerald-300">
                   {summary.hrd.pendingAttendances ?? 0}
+                </strong>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <HeartHandshake className="w-3.5 h-3.5 text-pink-400" />
+                HR Care:{" "}
+                <strong className="text-pink-300">
+                  {summary.hrd.openConsultations ?? 0}
                 </strong>
               </span>
             </div>
