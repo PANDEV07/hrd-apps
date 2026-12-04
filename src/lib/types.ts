@@ -57,6 +57,25 @@ export type NotificationCategory =
   | "announcement"
   | "general";
 
+export type CompanyDocType = "SOP" | "PP";
+
+export interface CompanyDocumentRecord {
+  id: number;
+  doc_code: string;
+  doc_type: CompanyDocType;
+  department: string;
+  title: string;
+  summary: string;
+  content: string;
+  version: string;
+  effective_date: string;
+  is_published: boolean;
+  created_by: number | null;
+  author_name?: string | null;
+  updated_at: string;
+  created_at: string;
+}
+
 export interface NotificationRecord {
   id: number;
   user_id: number;

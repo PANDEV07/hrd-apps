@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   Banknote,
+  BookOpen,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -55,12 +56,14 @@ import {
 } from "./StatusBadge";
 import { HrdPayrollTab } from "./HrdPayrollTab";
 import { HrdConsultationsTab } from "./HrdConsultationsTab";
+import { HrdDocumentsTab } from "./HrdDocumentsTab";
 
 export type HrdSubTab =
   | "approvals"
   | "attendance"
   | "payroll"
   | "consultations"
+  | "documents"
   | "employees"
   | "announcements";
 
@@ -759,6 +762,22 @@ export function HrdAdminSection({
         </button>
         <button
           type="button"
+          onMouseEnter={() => prefetchUrl("/api/documents?scope=all")}
+          onClick={() => {
+            setActiveTab("documents");
+            setFeedback(null);
+          }}
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+            activeTab === "documents"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <BookOpen className="w-4 h-4 shrink-0" />
+          SOP &amp; PP
+        </button>
+        <button
+          type="button"
           onMouseEnter={() => prefetchUrl("/api/employees")}
           onClick={() => {
             setActiveTab("employees");
@@ -911,11 +930,11 @@ export function HrdAdminSection({
                         </p>
                         <p className="text-slate-500 mt-0.5">
                           {req.request_type === "lembur"
-                            ? `${req.requested_time} – ${req.end_time} WIB (${req.duration_hours ?? 0} hrs)`
+                            ? `${req.requested_time} – ${req.end_time} WITA (${req.duration_hours ?? 0} hrs)`
                             : req.request_type === "koreksi_absensi"
-                              ? `${req.requested_time ? `In ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Out ${req.end_time}` : ""} WIB`
+                              ? `${req.requested_time ? `In ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Out ${req.end_time}` : ""} WITA`
                               : req.requested_time
-                                ? `At ${req.requested_time} WIB`
+                                ? `At ${req.requested_time} WITA`
                                 : `${req.total_days} day(s)`}
                         </p>
                       </td>
@@ -1113,6 +1132,9 @@ export function HrdAdminSection({
       {activeTab === "consultations" && (
         <HrdConsultationsTab onFeedback={setFeedback} onUpdated={onUpdated} />
       )}
+
+      {/* TAB 2D: SOP & COMPANY REGULATIONS */}
+      {activeTab === "documents" && <HrdDocumentsTab onFeedback={setFeedback} />}
 
       {/* TAB 3: EMPLOYEES & COMPANY SETTINGS */}
       {activeTab === "employees" && (
@@ -1805,11 +1827,11 @@ export function HrdAdminSection({
                   </p>
                   <p className="font-bold text-slate-900 mt-0.5">
                     {reviewTarget.request_type === "lembur"
-                      ? `${reviewTarget.requested_time} – ${reviewTarget.end_time} WIB (${reviewTarget.duration_hours ?? 0} hrs)`
+                      ? `${reviewTarget.requested_time} – ${reviewTarget.end_time} WITA (${reviewTarget.duration_hours ?? 0} hrs)`
                       : reviewTarget.request_type === "koreksi_absensi"
-                        ? `${reviewTarget.requested_time ? `In ${reviewTarget.requested_time}` : ""}${reviewTarget.requested_time && reviewTarget.end_time ? " • " : ""}${reviewTarget.end_time ? `Out ${reviewTarget.end_time}` : ""} WIB`
+                        ? `${reviewTarget.requested_time ? `In ${reviewTarget.requested_time}` : ""}${reviewTarget.requested_time && reviewTarget.end_time ? " • " : ""}${reviewTarget.end_time ? `Out ${reviewTarget.end_time}` : ""} WITA`
                         : reviewTarget.requested_time
-                          ? `${reviewTarget.requested_time} WIB`
+                          ? `${reviewTarget.requested_time} WITA`
                           : `${reviewTarget.total_days} Day(s)`}
                   </p>
                 </div>

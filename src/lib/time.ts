@@ -1,7 +1,7 @@
-export const APP_TIMEZONE = "Asia/Jakarta";
+export const APP_TIMEZONE = "Asia/Makassar";
 
 /**
- * Returns today's date string in YYYY-MM-DD format according to WIB (Asia/Jakarta).
+ * Returns today's date string in YYYY-MM-DD format according to WITA (Asia/Makassar, UTC+8).
  */
 export function getJakartaDateString(date: Date = new Date()): string {
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -14,7 +14,7 @@ export function getJakartaDateString(date: Date = new Date()): string {
 }
 
 /**
- * Returns current time in HH:MM (24-hour) format according to WIB (Asia/Jakarta).
+ * Returns current time in HH:MM (24-hour) format according to WITA (Asia/Makassar, UTC+8).
  */
 export function getJakartaTimeHHMM(date: Date = new Date()): string {
   const formatter = new Intl.DateTimeFormat("en-GB", {
@@ -35,7 +35,7 @@ export function timeToMinutes(hhmm: string): number {
 }
 
 /**
- * Formats an ISO timestamp into readable time (e.g., "08:14 WIB").
+ * Formats an ISO timestamp into readable time (e.g., "08:14 WITA").
  */
 export function formatTimeWIB(iso: string | null | undefined): string {
   if (!iso) return "-";
@@ -47,7 +47,7 @@ export function formatTimeWIB(iso: string | null | undefined): string {
     minute: "2-digit",
     hour12: false,
   }).format(d);
-  return `${t} WIB`;
+  return `${t} WITA`;
 }
 
 /**
@@ -55,7 +55,7 @@ export function formatTimeWIB(iso: string | null | undefined): string {
  */
 export function formatDateID(dateStr: string | null | undefined): string {
   if (!dateStr) return "-";
-  const clean = dateStr.length === 10 ? `${dateStr}T00:00:00+07:00` : dateStr;
+  const clean = dateStr.length === 10 ? `${dateStr}T00:00:00+08:00` : dateStr;
   const d = new Date(clean);
   if (Number.isNaN(d.getTime())) return dateStr;
   return new Intl.DateTimeFormat("en-US", {

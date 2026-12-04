@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   ArrowRight,
   Banknote,
+  BookOpen,
   Calendar,
   Camera,
   CheckCircle2,
@@ -44,6 +45,7 @@ export type PortalTab =
   | "attendance"
   | "leave"
   | "payslip"
+  | "policies"
   | "care"
   | "org"
   | "hrd";
@@ -160,6 +162,13 @@ export function DashboardHome({
       iconStyle: "bg-pink-50 text-pink-600",
       onClick: () => onNavigate("care"),
     },
+    {
+      title: "SOP & PP",
+      subtitle: "Company rules & guides",
+      icon: BookOpen,
+      iconStyle: "bg-emerald-50 text-emerald-700",
+      onClick: () => onNavigate("policies"),
+    },
   ];
 
   return (
@@ -184,7 +193,7 @@ export function DashboardHome({
           <div className="flex flex-wrap items-center gap-3">
             <div className="bg-white/15 backdrop-blur-md border border-white/20 rounded-xl px-4 py-2">
               <p className="text-[10px] text-indigo-100 font-medium uppercase tracking-wider">
-                WIB Time
+                WITA Time
               </p>
               <p className="font-mono text-lg sm:text-xl font-extrabold tracking-wider leading-tight">
                 <WibClock />

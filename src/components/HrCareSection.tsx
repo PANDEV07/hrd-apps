@@ -377,7 +377,7 @@ export function HrCareSection({ user, onUpdated }: HrCareSectionProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Preferred Time (WIB)
+                    Preferred Time (WITA)
                   </label>
                   <input
                     type="time"
@@ -634,7 +634,7 @@ export function HrCareSection({ user, onUpdated }: HrCareSectionProps) {
                         {item.preferred_date
                           ? formatDateID(item.preferred_date)
                           : "-"}{" "}
-                        {item.preferred_time ? `at ${item.preferred_time} WIB` : ""}
+                        {item.preferred_time ? `at ${item.preferred_time} WITA` : ""}
                       </strong>
                     </span>
                     {item.meeting_channel && (
@@ -663,7 +663,7 @@ export function HrCareSection({ user, onUpdated }: HrCareSectionProps) {
                             ? formatDateID(item.scheduled_date)
                             : ""}{" "}
                           {item.scheduled_time
-                            ? `at ${item.scheduled_time} WIB`
+                            ? `at ${item.scheduled_time} WITA`
                             : ""}
                         </strong>
                       </p>

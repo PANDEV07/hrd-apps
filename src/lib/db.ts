@@ -59,7 +59,8 @@ export async function ensureDatabaseInitialized(): Promise<void> {
             AND column_name = 'manager_status'
         )
         AND to_regclass('public.hr_consultations') IS NOT NULL
-        AND to_regclass('public.notifications') IS NOT NULL AS ready
+        AND to_regclass('public.notifications') IS NOT NULL
+        AND to_regclass('public.company_documents') IS NOT NULL AS ready
     `;
     if ((schemaCheck[0] as { ready?: boolean })?.ready) {
       return;
@@ -294,6 +295,24 @@ export async function ensureDatabaseInitialized(): Promise<void> {
         target_tab VARCHAR(30) NOT NULL DEFAULT 'dashboard',
         target_sub_tab VARCHAR(30),
         is_read BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS company_documents (
+        id SERIAL PRIMARY KEY,
+        doc_code VARCHAR(32) UNIQUE NOT NULL,
+        doc_type VARCHAR(20) NOT NULL CHECK (doc_type IN ('SOP', 'PP')),
+        department VARCHAR(80) NOT NULL DEFAULT 'All Departments',
+        title VARCHAR(180) NOT NULL,
+        summary TEXT NOT NULL,
+        content TEXT NOT NULL,
+        version VARCHAR(20) NOT NULL DEFAULT 'v1.0',
+        effective_date DATE NOT NULL DEFAULT CURRENT_DATE,
+        is_published BOOLEAN NOT NULL DEFAULT TRUE,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;

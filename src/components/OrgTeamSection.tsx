@@ -612,11 +612,11 @@ export function OrgTeamSection({
                         </p>
                         <p className="text-slate-500 mt-0.5">
                           {req.request_type === "lembur"
-                            ? `${req.requested_time} – ${req.end_time} WIB (${req.duration_hours ?? 0} hrs)`
+                            ? `${req.requested_time} – ${req.end_time} WITA (${req.duration_hours ?? 0} hrs)`
                             : req.request_type === "koreksi_absensi"
-                              ? `${req.requested_time ? `In ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Out ${req.end_time}` : ""} WIB`
+                              ? `${req.requested_time ? `In ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Out ${req.end_time}` : ""} WITA`
                               : req.requested_time
-                                ? `At ${req.requested_time} WIB`
+                                ? `At ${req.requested_time} WITA`
                                 : `${req.total_days} day(s)`}
                         </p>
                       </td>
@@ -854,11 +854,11 @@ export function OrgTeamSection({
                   <p className="text-slate-500">Details</p>
                   <p className="font-bold text-slate-900 mt-0.5">
                     {reviewReq.request_type === "lembur"
-                      ? `${reviewReq.requested_time} – ${reviewReq.end_time} WIB (${reviewReq.duration_hours ?? 0} hrs)`
+                      ? `${reviewReq.requested_time} – ${reviewReq.end_time} WITA (${reviewReq.duration_hours ?? 0} hrs)`
                       : reviewReq.request_type === "koreksi_absensi"
-                        ? `${reviewReq.requested_time ? `In ${reviewReq.requested_time}` : ""}${reviewReq.requested_time && reviewReq.end_time ? " • " : ""}${reviewReq.end_time ? `Out ${reviewReq.end_time}` : ""} WIB`
+                        ? `${reviewReq.requested_time ? `In ${reviewReq.requested_time}` : ""}${reviewReq.requested_time && reviewReq.end_time ? " • " : ""}${reviewReq.end_time ? `Out ${reviewReq.end_time}` : ""} WITA`
                         : reviewReq.requested_time
-                          ? `${reviewReq.requested_time} WIB`
+                          ? `${reviewReq.requested_time} WITA`
                           : `${reviewReq.total_days} Day(s)`}
                   </p>
                 </div>

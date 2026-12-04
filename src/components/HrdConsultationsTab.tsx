@@ -300,7 +300,7 @@ export function HrdConsultationsTab({
                           </p>
                           <p className="text-[11px] text-slate-500">
                             {item.scheduled_time || item.preferred_time || "-"}{" "}
-                            WIB
+                            WITA
                           </p>
                         </div>
                       ) : (
@@ -416,7 +416,7 @@ export function HrdConsultationsTab({
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
-                        Confirmed Time (WIB)
+                        Confirmed Time (WITA)
                       </label>
                       <input
                         type="time"

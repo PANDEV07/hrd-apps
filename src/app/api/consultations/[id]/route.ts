@@ -134,7 +134,7 @@ export async function PATCH(
             : `HR Responded (${statusLabel})`,
         message:
           nextStatus === "scheduled" && scheduledDate
-            ? `Your consultation "${existing.subject}" is scheduled for ${scheduledDate}${scheduledTime ? ` at ${scheduledTime} WIB` : ""}.`
+            ? `Your consultation "${existing.subject}" is scheduled for ${scheduledDate}${scheduledTime ? ` at ${scheduledTime} WITA` : ""}.`
             : `HR updated "${existing.subject}" to ${statusLabel}${hrResponse ? `: "${hrResponse.slice(0, 120)}"` : "."}`,
         targetTab: "care",
       },

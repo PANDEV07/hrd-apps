@@ -57,6 +57,7 @@ const VALID_TABS: PortalTab[] = [
   "attendance",
   "leave",
   "payslip",
+  "policies",
   "care",
   "org",
   "hrd",

@@ -317,7 +317,7 @@ export async function PATCH(
         const endMinutes = timeToMinutes(settings?.work_end_time || "17:00");
 
         const clockInIso = existing.requested_time
-          ? `${existing.start_date_str}T${existing.requested_time}:00+07:00`
+          ? `${existing.start_date_str}T${existing.requested_time}:00+08:00`
           : null;
         const clockInStatus = existing.requested_time
           ? timeToMinutes(existing.requested_time) > startMinutes + tolerance
@@ -326,7 +326,7 @@ export async function PATCH(
           : null;
 
         const clockOutIso = existing.end_time
-          ? `${existing.start_date_str}T${existing.end_time}:00+07:00`
+          ? `${existing.start_date_str}T${existing.end_time}:00+08:00`
           : null;
         const clockOutStatus = existing.end_time
           ? timeToMinutes(existing.end_time) < endMinutes - 5

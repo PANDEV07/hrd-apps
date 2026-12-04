@@ -255,7 +255,7 @@ export function AttendanceSection({
     ctx.fillRect(0, targetHeight - 30, targetWidth, 30);
     ctx.fillStyle = "#ffffff";
     ctx.font = "600 12px sans-serif";
-    const stamp = `${getJakartaDateString()} ${getCurrentWibTimeString()} WIB${
+    const stamp = `${getJakartaDateString()} ${getCurrentWibTimeString()} WITA${
       coords ? ` • ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}` : ""
     }`;
     ctx.fillText(stamp, 10, targetHeight - 10);
@@ -391,7 +391,7 @@ export function AttendanceSection({
             <p className="font-mono text-2xl font-extrabold tracking-wider">
               <WibClock />{" "}
               <span className="text-xs font-sans font-semibold text-indigo-200">
-                WIB
+                WITA
               </span>
             </p>
           </div>
@@ -432,14 +432,14 @@ export function AttendanceSection({
               <p className="text-xs text-slate-500 mt-0.5">
                 {formatFullDateID()} • Working Hours{" "}
                 {settings?.work_start_time || "08:00"} –{" "}
-                {settings?.work_end_time || "17:00"} WIB
+                {settings?.work_end_time || "17:00"} WITA
               </p>
             </div>
             <div className="bg-slate-900 text-white px-4 py-2 rounded-xl font-mono text-lg font-bold tracking-wider flex items-center gap-2">
               <Clock className="w-4 h-4 text-sky-400" />
               <WibClock />
               <span className="text-xs font-sans font-medium text-slate-400">
-                WIB
+                WITA
               </span>
             </div>
           </div>
@@ -765,12 +765,12 @@ export function AttendanceSection({
                 <p className="font-bold">Office Working Hours Policy:</p>
                 <p>
                   • Start time:{" "}
-                  <strong>{settings?.work_start_time || "08:00"} WIB</strong>{" "}
+                  <strong>{settings?.work_start_time || "08:00"} WITA</strong>{" "}
                   (grace period: {settings?.late_tolerance_minutes ?? 15} mins)
                 </p>
                 <p>
                   • End time:{" "}
-                  <strong>{settings?.work_end_time || "17:00"} WIB</strong>
+                  <strong>{settings?.work_end_time || "17:00"} WITA</strong>
                 </p>
                 <p>
                   • Office location:{" "}

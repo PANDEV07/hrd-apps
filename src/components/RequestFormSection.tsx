@@ -545,8 +545,8 @@ export function RequestFormSection({
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                     {requestType === "izin_pulang_cepat"
-                      ? "Planned Departure Time (WIB)"
-                      : "Estimated Arrival Time (WIB)"}
+                      ? "Planned Departure Time (WITA)"
+                      : "Estimated Arrival Time (WITA)"}
                   </label>
                   <input
                     type="time"
@@ -579,7 +579,7 @@ export function RequestFormSection({
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Start Time (WIB)
+                      Start Time (WITA)
                     </label>
                     <input
                       type="time"
@@ -591,7 +591,7 @@ export function RequestFormSection({
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      End Time (WIB)
+                      End Time (WITA)
                     </label>
                     <input
                       type="time"
@@ -952,11 +952,11 @@ export function RequestFormSection({
                       </p>
                       <p className="text-slate-500 mt-0.5">
                         {req.request_type === "lembur"
-                          ? `${req.requested_time} – ${req.end_time} WIB (${req.duration_hours ?? 0} hrs)`
+                          ? `${req.requested_time} – ${req.end_time} WITA (${req.duration_hours ?? 0} hrs)`
                           : req.request_type === "koreksi_absensi"
-                            ? `${req.requested_time ? `In ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Out ${req.end_time}` : ""} WIB`
+                            ? `${req.requested_time ? `In ${req.requested_time}` : ""}${req.requested_time && req.end_time ? " • " : ""}${req.end_time ? `Out ${req.end_time}` : ""} WITA`
                             : req.requested_time
-                              ? `At ${req.requested_time} WIB`
+                              ? `At ${req.requested_time} WITA`
                               : `${req.total_days} day(s)`}
                       </p>
                     </td>

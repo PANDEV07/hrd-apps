@@ -250,6 +250,24 @@ async function main() {
     )
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS company_documents (
+      id SERIAL PRIMARY KEY,
+      doc_code VARCHAR(32) UNIQUE NOT NULL,
+      doc_type VARCHAR(20) NOT NULL CHECK (doc_type IN ('SOP', 'PP')),
+      department VARCHAR(80) NOT NULL DEFAULT 'All Departments',
+      title VARCHAR(180) NOT NULL,
+      summary TEXT NOT NULL,
+      content TEXT NOT NULL,
+      version VARCHAR(20) NOT NULL DEFAULT 'v1.0',
+      effective_date DATE NOT NULL DEFAULT CURRENT_DATE,
+      is_published BOOLEAN NOT NULL DEFAULT TRUE,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
   const officeName = process.env.OFFICE_NAME || "Kantor Pusat Jakarta";
   const officeLat = Number(process.env.OFFICE_LAT || -6.175392);
   const officeLng = Number(process.env.OFFICE_LNG || 106.827153);
@@ -694,6 +712,265 @@ async function main() {
   await sql`CREATE INDEX IF NOT EXISTS idx_hr_consultations_user ON hr_consultations(user_id, created_at DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_hr_consultations_status ON hr_consultations(status, created_at DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, is_read, created_at DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_company_docs_type_dept ON company_documents(doc_type, department, is_published)`;
+
+  // Seed comprehensive Company Regulations (PP) & Department SOPs
+  const seedDocs = [
+    {
+      code: "PP-HR-001",
+      type: "PP",
+      department: "All Departments",
+      title: "Working Hours, Online Attendance & Workplace Discipline",
+      summary:
+        "Official Company Regulation (PP) governing standard WITA shift hours, GPS & live selfie attendance rules, lateness grace period, dress code, and 2-stage approval workflow.",
+      version: "v2.0",
+      effectiveDate: "2026-01-01",
+      content: `1. PURPOSE & SCOPE
+This Company Regulation (Peraturan Perusahaan / PP) applies to all active employees across Executive, Human Resources, Front Office, Food & Beverage, and Housekeeping departments.
+
+2. STANDARD WORKING HOURS (WITA — UTC+8)
+- Standard office shift: 08:00 – 17:00 WITA (including a 60-minute rest break).
+- Operational shift departments (Front Office, F&B, Housekeeping) follow the weekly roster approved by the Department Manager.
+- Late arrival grace period: 15 minutes from scheduled start time. Arrivals past the grace period are automatically flagged as Late.
+
+3. ONLINE ATTENDANCE (GPS & SELFIE VERIFICATION)
+- Every employee must record Clock-In upon arrival and Clock-Out upon completing their shift using the Online Attendance portal.
+- WFO attendance requires GPS location capture within the designated property geofence radius along with a clear live camera photo.
+- WFH or Field Duty must be coordinated in advance with the direct Supervisor/Manager.
+- Missed punches must be submitted within 24 hours via Requests -> Attendance Correction.
+
+4. 2-STAGE APPROVAL POLICY
+All attendance verifications, leave, sick, overtime, and correction requests follow a mandatory 2-stage approval chain:
+- Step 1: Review & approval by Direct Supervisor (SPV) or Department Manager.
+- Step 2: Final review & approval by HR Admin.
+
+5. GROOMING & WORKPLACE DISCIPLINE
+- Employees must wear clean, neat uniforms or smart business attire appropriate to their department.
+- Repeated unexcused absences or falsification of GPS/selfie attendance will result in progressive disciplinary action (Verbal Warning -> Written Warning SP-1 -> SP-2 -> SP-3).`,
+    },
+    {
+      code: "PP-HR-002",
+      type: "PP",
+      department: "All Departments",
+      title: "Leave Entitlement, Sick Leave, Overtime & Payroll Policy",
+      summary:
+        "Official Company Regulation (PP) detailing annual leave quota, special paid leave, medical certificate requirements, overtime compensation, BPJS, and monthly payslip release.",
+      version: "v2.0",
+      effectiveDate: "2026-01-01",
+      content: `1. ANNUAL LEAVE ENTITLEMENT
+- Every full-time employee is entitled to 12 working days of paid Annual Leave per calendar year.
+- Annual Leave requests must be submitted at least 3 working days in advance through the HR Portal and require 2-stage approval (Supervisor/Manager -> HR Admin).
+- Annual Leave balance is only deducted once Step 2 HR Admin final approval is granted.
+
+2. SPECIAL PAID LEAVE (NON-DEDUCTIBLE)
+- Marriage of Employee: 3 working days.
+- Maternity Leave: 3 months (per Indonesian labor regulations).
+- Bereavement (immediate family): 2 working days.
+- Special paid leave does not deduct from the Annual Leave quota.
+
+3. SICK LEAVE
+- Employees unable to work due to illness must notify their Supervisor before shift start and submit a Sick Leave request in the portal.
+- Absences exceeding 1 consecutive day require a valid doctor's medical certificate (upload photo/PDF up to 10 MB in the Requests menu).
+
+4. OVERTIME POLICY
+- Overtime must be requested and approved based on operational need via Requests -> Overtime Request.
+- Approved overtime hours are automatically multiplied by the employee's hourly overtime rate and included in monthly payroll.
+
+5. PAYROLL & DIGITAL PAYSLIPS
+- Salaries are processed monthly covering Base Salary, Fixed Allowance, Approved Overtime Pay, and Bonus, minus applicable BPJS (3%) and late deductions.
+- Once published or marked Paid by HR, official payslips can be viewed or downloaded directly as PDF from the Payslips menu.`,
+    },
+    {
+      code: "PP-HR-003",
+      type: "PP",
+      department: "All Departments",
+      title: "Code of Ethics, Confidentiality & Safe Workplace (HR Care)",
+      summary:
+        "Company Regulation (PP) covering ethical conduct, guest & company data privacy, anti-harassment policy, and confidential HR Care / Anonymous Safe Talk reporting.",
+      version: "v1.5",
+      effectiveDate: "2026-01-01",
+      content: `1. PROFESSIONAL CONDUCT & RESPECT
+- WannaStay is committed to a safe, respectful, and inclusive work environment free from discrimination, bullying, or harassment of any kind.
+- Employees must treat guests, colleagues, supervisors, and partners with courtesy, integrity, and fairness.
+
+2. GUEST PRIVACY & COMPANY CONFIDENTIALITY
+- Guest personal details, room numbers, billing records, and internal company financial/HR data are strictly confidential.
+- Sharing guest photos, private records, or internal operational documents on personal social media is strictly prohibited.
+
+3. OPEN COMMUNICATION & HR CARE SAFE SPACE
+- Employees experiencing burnout, workplace conflict, administrative confusion, or personal concerns are encouraged to use the HR Care menu in the portal.
+- Employees may book a 1-on-1 HR Consultation Appointment (In-Person, Online Call, or Private Chat) or submit Safe Talk & Feedback.
+- Anonymous Mode: Employees can submit feedback or concerns anonymously. The system hides the sender's name, ID, and department from HR while allowing HR to deliver private responses back to the employee's portal.
+
+4. NON-RETALIATION GUARANTEE
+- Good-faith reports raised through HR Care are strictly protected against retaliation.`,
+    },
+    {
+      code: "SOP-FO-001",
+      type: "SOP",
+      department: "Front Office",
+      title: "Front Desk Guest Check-In, Check-Out & Shift Handover SOP",
+      summary:
+        "Standard Operating Procedure for Front Desk Attendants and Front Office Supervisors covering warm welcome, registration verification, keycard security, billing, and shift logbook.",
+      version: "v1.2",
+      effectiveDate: "2026-02-01",
+      content: `1. OBJECTIVE
+Ensure every guest arriving at or departing from WannaStay receives a warm, fast, accurate, and memorable Front Office experience.
+
+2. PRE-SHIFT PREPARATION (15 MINUTES BEFORE SHIFT)
+- Check uniform, name badge, and personal grooming standards.
+- Review daily arrivals, VIP list, room readiness status with Housekeeping, and pending notes from the previous shift logbook.
+- Verify cash float, EDC terminal paper, and blank keycard stock.
+
+3. GUEST CHECK-IN PROCEDURE (TARGET < 5 MINUTES)
+- Step 1 (3-Meter Rule): Make eye contact, smile warmly, and greet the guest within 3 meters ("Good morning/afternoon, welcome to WannaStay").
+- Step 2 (Verification): Confirm reservation name, room type, length of stay, and verify government-issued ID/passport.
+- Step 3 (Payment & Deposit): Confirm pre-payment or collect required room payment and incidental deposit; issue official receipt.
+- Step 4 (Keycard & Orientation): Encode keycards, state room number discreetly (never announce aloud), explain Wi-Fi, breakfast hours (06:30–10:00 WITA), and facilities.
+
+4. GUEST CHECK-OUT PROCEDURE
+- Greet guest warmly and ask about their stay experience.
+- Coordinate with Housekeeping for mini-bar/room check if applicable.
+- Review itemized folio with the guest, settle balance/refund deposit, and issue invoice.
+- Assist with luggage/transport and invite the guest to leave a review.
+
+5. SHIFT HANDOVER
+- Record all unresolved guest requests, late check-outs, and cash/EDC reconciliation in the Front Office Logbook and sign off with the Front Office Supervisor.`,
+    },
+    {
+      code: "SOP-FB-001",
+      type: "SOP",
+      department: "Food & Beverage",
+      title: "Restaurant Table Service, Food Hygiene & Complaint Handling SOP",
+      summary:
+        "Standard Operating Procedure for Waiters and F&B Supervisors covering mise en place, sequence of service, allergen safety, hygiene, and the L.A.S.T. guest recovery method.",
+      version: "v1.3",
+      effectiveDate: "2026-02-01",
+      content: `1. OBJECTIVE
+Deliver consistent, hygienic, and attentive dining service across breakfast, lunch, dinner, and room service operations.
+
+2. PRE-SERVICE MISE EN PLACE
+- Sanitize all dining tables, chairs, menus, and condiment caddies before service opens.
+- Polish cutlery and glassware free of water spots; verify table setup alignment.
+- Attend daily F&B briefing with the F&B Supervisor to review daily specials, out-of-stock items, and VIP dietary notes.
+
+3. SEQUENCE OF SERVICE
+- Greeting & Seating: Welcome guests within 1 minute of arrival, escort to a clean table, and present menus open from the right.
+- Order Taking: Ask proactively about allergies or dietary restrictions; repeat the full order back to confirm accuracy before entering into POS.
+- Serving Standards: Serve beverages and plated food from the guest's right side; serve ladies and children first.
+- Quality Check-Back: Check back within 3 minutes of serving main courses to confirm satisfaction.
+- Clearing & Billing: Clear used plates cleanly from the right; present the bill promptly in a clean folder upon request.
+
+4. FOOD SAFETY & HYGIENE
+- Wash hands thoroughly before shift, after handling cash/waste, and after restroom breaks.
+- Never touch rims of glasses or eating surfaces of cutlery.
+
+5. GUEST COMPLAINT RECOVERY (L.A.S.T. METHOD)
+- Listen without interrupting, Apologize sincerely, Solve immediately (replace dish/escalate to F&B Supervisor), and Thank the guest for their feedback.`,
+    },
+    {
+      code: "SOP-HK-001",
+      type: "SOP",
+      department: "Housekeeping",
+      title: "Guest Room Turnover, Sanitization & Lost-and-Found SOP",
+      summary:
+        "Standard Operating Procedure for Room Attendants and Housekeeping Supervisors covering room entry protocol, bed making, bathroom sanitization, inspection, and Lost & Found.",
+      version: "v1.4",
+      effectiveDate: "2026-02-01",
+      content: `1. OBJECTIVE
+Maintain spotless, hygienic, odor-free guest rooms that meet WannaStay quality standards on every turnover and stay-over service.
+
+2. ROOM ENTRY PROTOCOL
+- Always check for a "Do Not Disturb" (DND) sign before knocking. Never knock on DND rooms; report DND past 14:00 WITA to the Housekeeping Supervisor.
+- Knock firmly 3 times while announcing clearly: "Housekeeping!". Wait 10 seconds, repeat once, then open slowly while announcing again.
+- Prop the door open with the housekeeping trolley placed neatly across the entrance during cleaning.
+
+3. STANDARD ROOM CLEANING SEQUENCE (TARGET 25–30 MINS / CHECK-OUT ROOM)
+- Step 1: Open curtains/windows for ventilation; turn off AC; strip soiled linens and towels into trolley hamper; empty all trash bins.
+- Step 2: Make bed tightly with crisp hospital corners using fresh, stain-free linens and fluffed pillows.
+- Step 3: Clean & sanitize bathroom thoroughly (mirror, sink, vanity, toilet, shower glass, floor) using color-coded cloths; replenish fresh towels and bath amenities.
+- Step 4: Dust all surfaces clockwise from top to bottom (headboard, desk, TV, lamps, wardrobe), sanitize high-touch points (switches, remotes, handles).
+- Step 5: Vacuum/mop floor starting from farthest corner toward the door; spray subtle room freshener and perform final visual check.
+
+4. SUPERVISOR INSPECTION & ROOM STATUS UPDATE
+- Notify Housekeeping Supervisor once room is ready for inspection; only mark "Vacant Clean Inspected (VCI)" after supervisor sign-off.
+
+5. LOST & FOUND PROCEDURE
+- Any guest item found in a check-out room must be bagged immediately, tagged with room number, date/time WITA, and finder's name, logged with the Housekeeping Supervisor, and handed over to Front Office within 1 hour.`,
+    },
+    {
+      code: "SOP-HR-001",
+      type: "SOP",
+      department: "Human Resources",
+      title: "2-Stage Approval, Payroll Processing & HR Care Handling SOP",
+      summary:
+        "Standard Operating Procedure for HRD Manager and HRD Staff covering Step 2 request/attendance finalization, monthly payroll generation, and confidential HR Care SLA.",
+      version: "v1.1",
+      effectiveDate: "2026-03-01",
+      content: `1. OBJECTIVE
+Standardize daily HR administration, timely payroll execution, and empathetic, confidential handling of employee consultations.
+
+2. DAILY STEP 2 APPROVALS (SLA: MAX 1 WORKING DAY)
+- Monitor the HR Admin -> Approvals & Attendance tabs daily for items already approved at Step 1 by Supervisors/Managers (status: Awaiting HR 1/2).
+- Verify supporting documents (doctor's notes, overtime details, GPS/selfie proof) before clicking Final Approve (2/2) or Reject with a clear note.
+
+3. MONTHLY PAYROLL CYCLE
+- Cut-off date: 25th of each month at 17:00 WITA.
+- Step 1: Ensure all pending Attendance Corrections and Overtime Requests for the period are finalized.
+- Step 2: Open HR Admin -> Payroll, select the period month, and run Auto-Generate to calculate base salary, allowances, overtime, late deductions, and BPJS.
+- Step 3: Review anomalies with General Manager, then click Publish All so employees can view/download PDF payslips.
+- Step 4: Mark payroll records as Paid once bank transfer completes.
+
+4. HR CARE & ANONYMOUS FEEDBACK SLA
+- Check HR Admin -> HR Care daily.
+- Acknowledge and schedule HR Consultation Appointments within 24 hours by confirming date, WITA time, and meeting room/online link.
+- Respond thoughtfully and constructively to all Safe Talk & Anonymous submissions; respect employee confidentiality at all times.`,
+    },
+    {
+      code: "SOP-OPS-001",
+      type: "SOP",
+      department: "All Departments",
+      title: "Emergency Response, Fire Safety & Evacuation Procedure",
+      summary:
+        "Property-wide safety SOP covering fire alarm response, guest evacuation assistance, assembly point roll call, and incident reporting.",
+      version: "v1.0",
+      effectiveDate: "2026-01-15",
+      content: `1. OBJECTIVE
+Protect the lives and safety of all guests and staff during fire, earthquake, medical emergencies, or severe weather events.
+
+2. IMMEDIATE ACTIONS UPON FIRE OR ALARM (R.A.C.E. PROTOCOL)
+- Rescue: Assist guests or colleagues in immediate danger without risking your own life.
+- Alarm: Activate the nearest manual fire call point and alert Front Office / General Manager immediately.
+- Contain: Close doors behind you to slow smoke and fire spread.
+- Evacuate / Extinguish: Only use an APAR extinguisher if the fire is small and safe; otherwise evacuate immediately via marked emergency stairs (NEVER use elevators).
+
+3. DEPARTMENT ROLES DURING EVACUATION
+- Front Office: Grab the emergency guest-in-house list and master keycard; coordinate emergency services (112 / Fire Dept).
+- Housekeeping & F&B: Sweep guest corridors, dining areas, and restrooms calmly, guiding everyone to the designated Assembly Point.
+- Department Managers & HRD: Conduct staff and guest headcount at the Assembly Point and report immediately to the General Manager.
+
+4. POST-INCIDENT REPORTING
+- Do not re-enter the building until cleared by authorized fire/safety officials and the General Manager.
+- HRD logs a formal incident report within 24 hours.`,
+    },
+  ];
+
+  const hrdAuthorRows = await sql`SELECT id FROM users WHERE employee_code = 'HRD-001' LIMIT 1`;
+  const docAuthorId = hrdAuthorRows[0]?.id ?? null;
+
+  for (const doc of seedDocs) {
+    await sql`
+      INSERT INTO company_documents (
+        doc_code, doc_type, department, title, summary, content, version, effective_date, is_published, created_by
+      )
+      VALUES (
+        ${doc.code}, ${doc.type}, ${doc.department}, ${doc.title}, ${doc.summary},
+        ${doc.content}, ${doc.version}, ${doc.effectiveDate}::date, TRUE, ${docAuthorId}
+      )
+      ON CONFLICT (doc_code) DO NOTHING
+    `;
+  }
+  console.log("8 dokumen SOP & Peraturan Perusahaan (PP) berhasil disinkronkan.");
 
   console.log("Inisialisasi & migrasi payroll Neon Postgres selesai!");
 }

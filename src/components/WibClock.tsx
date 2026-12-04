@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 export function getCurrentWibTimeString(): string {
   return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Jakarta",
+    timeZone: "Asia/Makassar",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",

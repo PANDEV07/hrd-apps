@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import {
   AlertCircle,
   Banknote,
+  BookOpen,
   Building2,
   Calendar,
   Camera,
@@ -37,6 +38,7 @@ import { DashboardHome, type PortalTab } from "./DashboardHome";
 import { AttendanceSection } from "./AttendanceSection";
 import { RequestFormSection } from "./RequestFormSection";
 import { PayslipSection } from "./PayslipSection";
+import { PoliciesSection } from "./PoliciesSection";
 import { OrgTeamSection } from "./OrgTeamSection";
 import { HrCareSection } from "./HrCareSection";
 import { NotificationBell } from "./NotificationBell";
@@ -156,6 +158,8 @@ export function PortalShell() {
         prefetchUrl("/api/requests?scope=mine");
       } else if (tab === "payslip") {
         prefetchUrl("/api/payrolls?scope=mine");
+      } else if (tab === "policies") {
+        prefetchUrl("/api/documents?scope=published");
       } else if (tab === "care") {
         prefetchUrl("/api/consultations?scope=mine");
       } else if (tab === "org") {
@@ -182,6 +186,7 @@ export function PortalShell() {
       prefetchUrl(`/api/attendance?scope=mine&month=${encodeURIComponent(month)}`);
       prefetchUrl("/api/requests?scope=mine");
       prefetchUrl("/api/payrolls?scope=mine");
+      prefetchUrl("/api/documents?scope=published");
       prefetchUrl("/api/consultations?scope=mine");
       prefetchUrl("/api/org");
       if ((session.summary?.team?.directReportsCount || 0) > 0) {
@@ -233,6 +238,7 @@ export function PortalShell() {
         subTab === "attendance" ||
         subTab === "payroll" ||
         subTab === "consultations" ||
+        subTab === "documents" ||
         subTab === "employees" ||
         subTab === "announcements")
     ) {
@@ -349,6 +355,12 @@ export function PortalShell() {
       label: "Payslips",
       shortLabel: "Payslips",
       icon: Banknote,
+    },
+    {
+      id: "policies",
+      label: "SOP & PP",
+      shortLabel: "SOP/PP",
+      icon: BookOpen,
     },
     {
       id: "care",
@@ -680,6 +692,8 @@ export function PortalShell() {
           {activeTab === "payslip" && (
             <PayslipSection user={user} settings={session.settings} />
           )}
+
+          {activeTab === "policies" && <PoliciesSection user={user} />}
 
           {activeTab === "care" && (
             <HrCareSection user={user} onUpdated={loadSession} />
