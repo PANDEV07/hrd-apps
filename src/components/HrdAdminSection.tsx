@@ -69,6 +69,7 @@ export type HrdSubTab =
 
 interface HrdAdminSectionProps {
   currentUserId: number;
+  currentUserPosition?: string;
   settings: CompanySettings | null;
   initialSubTab?: HrdSubTab;
   onUpdated: () => void;
@@ -76,10 +77,14 @@ interface HrdAdminSectionProps {
 
 export function HrdAdminSection({
   currentUserId,
+  currentUserPosition,
   settings,
   initialSubTab = "approvals",
   onUpdated,
 }: HrdAdminSectionProps) {
+  const isHrdManager = String(currentUserPosition || "")
+    .toLowerCase()
+    .includes("manager");
   const [activeTab, setActiveTab] = useState<HrdSubTab>(initialSubTab);
 
   useEffect(() => {
@@ -1134,7 +1139,9 @@ export function HrdAdminSection({
       )}
 
       {/* TAB 2D: SOP & COMPANY REGULATIONS */}
-      {activeTab === "documents" && <HrdDocumentsTab onFeedback={setFeedback} />}
+      {activeTab === "documents" && (
+        <HrdDocumentsTab canManage={isHrdManager} onFeedback={setFeedback} />
+      )}
 
       {/* TAB 3: EMPLOYEES & COMPANY SETTINGS */}
       {activeTab === "employees" && (

@@ -713,6 +713,7 @@ export function PortalShell() {
           {activeTab === "hrd" && user.role === "hrd" && (
             <HrdAdminSection
               currentUserId={user.id}
+              currentUserPosition={user.position}
               settings={session.settings}
               initialSubTab={hrdSubTab}
               onUpdated={loadSession}

@@ -268,6 +268,9 @@ async function main() {
     )
   `;
 
+  await sql`ALTER TABLE company_documents ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255)`;
+  await sql`ALTER TABLE company_documents ADD COLUMN IF NOT EXISTS attachment_data TEXT`;
+
   const officeName = process.env.OFFICE_NAME || "Kantor Pusat Jakarta";
   const officeLat = Number(process.env.OFFICE_LAT || -6.175392);
   const officeLng = Number(process.env.OFFICE_LNG || 106.827153);

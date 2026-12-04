@@ -14,6 +14,7 @@ import { formatDateID, getJakartaDateString } from "@/lib/time";
 import { fetchWithCache, getCached, invalidateCache } from "@/lib/clientCache";
 
 interface HrdDocumentsTabProps {
+  canManage: boolean;
   onFeedback: (fb: { type: "success" | "error"; text: string }) => void;
 }
 
@@ -26,7 +27,10 @@ const DEPARTMENT_PRESETS = [
   "Executive",
 ];
 
-export function HrdDocumentsTab({ onFeedback }: HrdDocumentsTabProps) {
+export function HrdDocumentsTab({
+  canManage,
+  onFeedback,
+}: HrdDocumentsTabProps) {
   const url = "/api/documents?scope=all";
   const initialCached = getCached<{ documents?: CompanyDocumentRecord[] }>(url);
   const [docs, setDocs] = useState<CompanyDocumentRecord[]>(
@@ -163,18 +167,21 @@ export function HrdDocumentsTab({ onFeedback }: HrdDocumentsTabProps) {
             SOP &amp; Company Regulations (PP) Library
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Create, update, or publish official SOPs and Company Regulations for
-            all staff.
+            {canManage
+              ? "Create, update, or publish official SOPs and Company Regulations for all staff."
+              : "View-only access. Only the HRD Manager can create, edit, or delete SOP & PP documents."}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Add SOP / PP
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Add SOP / PP
+          </button>
+        )}
       </div>
 
       <div className="overflow-x-auto">
@@ -255,24 +262,30 @@ export function HrdDocumentsTab({ onFeedback }: HrdDocumentsTabProps) {
                     </span>
                   </td>
                   <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        title="Edit Document"
-                        onClick={() => openEdit(doc)}
-                        className="p-1.5 rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Delete Document"
-                        onClick={() => handleDelete(doc)}
-                        className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    {canManage ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          title="Edit Document"
+                          onClick={() => openEdit(doc)}
+                          className="p-1.5 rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Delete Document"
+                          onClick={() => handleDelete(doc)}
+                          className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">
+                        HRD Manager only
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))

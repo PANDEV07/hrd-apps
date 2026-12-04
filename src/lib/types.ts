@@ -67,6 +67,9 @@ export interface CompanyDocumentRecord {
   title: string;
   summary: string;
   content: string;
+  attachment_name?: string | null;
+  attachment_data?: string | null;
+  has_attachment?: boolean;
   version: string;
   effective_date: string;
   is_published: boolean;

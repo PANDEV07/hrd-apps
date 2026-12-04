@@ -60,7 +60,12 @@ export async function ensureDatabaseInitialized(): Promise<void> {
         )
         AND to_regclass('public.hr_consultations') IS NOT NULL
         AND to_regclass('public.notifications') IS NOT NULL
-        AND to_regclass('public.company_documents') IS NOT NULL AS ready
+        AND EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'company_documents'
+            AND column_name = 'attachment_name'
+        ) AS ready
     `;
     if ((schemaCheck[0] as { ready?: boolean })?.ready) {
       return;
@@ -316,6 +321,9 @@ export async function ensureDatabaseInitialized(): Promise<void> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
+
+    await sql`ALTER TABLE company_documents ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255)`;
+    await sql`ALTER TABLE company_documents ADD COLUMN IF NOT EXISTS attachment_data TEXT`;
 
     // Ensure default company settings row exists
     const defaultLat = Number(process.env.OFFICE_LAT || -6.175392);
