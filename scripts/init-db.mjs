@@ -264,15 +264,50 @@ async function main() {
       AND email IN ('budi@perusahaan.id', 'nadia@perusahaan.id', 'dimas@perusahaan.id')
   `;
 
-  // Ensure exact 14 hospitality department users exist (excluding Corporate Owner, General Manager, Trainee):
-  // - Human Resources: 1 HRD Manager, 1 HRD Staff
-  // - Front Office: 1 Manager, 1 SPV, 2 Staff (Front Desk Attendant)
-  // - Food & Beverage: 1 Manager, 1 SPV, 2 Staff (Waiter)
-  // - Housekeeping: 1 Manager, 1 SPV, 2 Staff (Room Attendant)
+  // Ensure exact 16 hospitality users exist (Executive + 4 Departments, excluding Trainee):
+  // - Executive: 1 Corporate Owner -> 1 General Manager
+  // - Human Resources: 1 HRD Manager (reports to GM), 1 HRD Staff
+  // - Front Office: 1 Manager (reports to GM), 1 SPV, 2 Staff (Front Desk Attendant)
+  // - Food & Beverage: 1 Manager (reports to GM), 1 SPV, 2 Staff (Waiter)
+  // - Housekeeping: 1 Manager (reports to GM), 1 SPV, 2 Staff (Room Attendant)
   const hrdPass = hashPassword("hrd12345");
   const empPass = hashPassword("karyawan123");
 
   const departmentUsers = [
+    // Executive (2)
+    {
+      code: "OWN-001",
+      name: "Haryanto Kusumo",
+      email: "owner@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Executive",
+      pos: "Corporate Owner",
+      quota: 12,
+      used: 0,
+      base: 25000000,
+      allow: 5000000,
+      ot: 0,
+      late: 0,
+      managerCode: null,
+    },
+    {
+      code: "GM-001",
+      name: "Rendra Saputra",
+      email: "gm@perusahaan.id",
+      pass: empPass,
+      role: "employee",
+      dept: "Executive",
+      pos: "General Manager",
+      quota: 12,
+      used: 1,
+      base: 18000000,
+      allow: 3000000,
+      ot: 75000,
+      late: 25000,
+      managerCode: "OWN-001",
+    },
+
     // Human Resources (2)
     {
       code: "HRD-001",
@@ -288,7 +323,7 @@ async function main() {
       allow: 1500000,
       ot: 55000,
       late: 25000,
-      managerCode: null,
+      managerCode: "GM-001",
     },
     {
       code: "HRD-002",
@@ -322,7 +357,7 @@ async function main() {
       allow: 1250000,
       ot: 50000,
       late: 25000,
-      managerCode: null,
+      managerCode: "GM-001",
     },
     {
       code: "FO-SPV-01",
@@ -388,7 +423,7 @@ async function main() {
       allow: 1250000,
       ot: 50000,
       late: 25000,
-      managerCode: null,
+      managerCode: "GM-001",
     },
     {
       code: "FB-SPV-01",
@@ -454,7 +489,7 @@ async function main() {
       allow: 1250000,
       ot: 50000,
       late: 25000,
-      managerCode: null,
+      managerCode: "GM-001",
     },
     {
       code: "HK-SPV-01",
@@ -599,7 +634,7 @@ async function main() {
       `;
     }
   }
-  console.log("14 user departemen & demo payroll (2026-11 Paid & 2026-12 Published) berhasil disinkronkan.");
+  console.log("16 user (Executive + 4 departemen) & demo payroll berhasil disinkronkan.");
 
   // Migrate any legacy 'pending' records to the appropriate 2-stage status
   await sql`
