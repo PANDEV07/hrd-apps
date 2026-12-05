@@ -82,11 +82,18 @@ export async function GET() {
            WHERE user_id = ${auth.id} AND is_read = FALSE) AS unread_notifications
       `,
       sql`
-        SELECT a.*, u.name AS author_name
+        SELECT a.*, COALESCE(a.priority, 'normal') AS priority, u.name AS author_name
         FROM announcements a
         LEFT JOIN users u ON u.id = a.created_by
-        ORDER BY a.is_pinned DESC, a.created_at DESC
-        LIMIT 6
+        ORDER BY
+          a.is_pinned DESC,
+          CASE COALESCE(a.priority, 'normal')
+            WHEN 'critical' THEN 0
+            WHEN 'warning' THEN 1
+            ELSE 2
+          END ASC,
+          a.created_at DESC
+        LIMIT 8
       `,
       sql`
         SELECT

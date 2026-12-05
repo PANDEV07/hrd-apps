@@ -34,6 +34,7 @@ import { formatDateID, formatFullDateID, formatTimeWIB } from "@/lib/time";
 import { downloadPayslipPdf } from "@/lib/payslipPdf";
 import {
   AnnouncementCategoryBadge,
+  AnnouncementPriorityBadge,
   AttendanceStatusBadge,
   PayrollStatusBadge,
 } from "./StatusBadge";
@@ -81,6 +82,7 @@ interface DashboardHomeProps {
     leaveType?: RequestType,
     orgSubTab?: "org" | "requests" | "attendance"
   ) => void;
+  onOpenAnnouncementPopup?: () => void;
 }
 
 export function DashboardHome({
@@ -91,6 +93,7 @@ export function DashboardHome({
   latestPayslip,
   summary,
   onNavigate,
+  onOpenAnnouncementPopup,
 }: DashboardHomeProps) {
   const [viewPayslip, setViewPayslip] = useState<PayrollRecord | null>(null);
 
@@ -500,15 +503,26 @@ export function DashboardHome({
                 Announcements
               </h2>
             </div>
-            {user.role === "hrd" && (
-              <button
-                type="button"
-                onClick={() => onNavigate("hrd")}
-                className="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
-              >
-                Manage →
-              </button>
-            )}
+            <div className="flex items-center gap-2.5">
+              {announcements.length > 0 && onOpenAnnouncementPopup && (
+                <button
+                  type="button"
+                  onClick={onOpenAnnouncementPopup}
+                  className="text-[11px] font-bold text-slate-600 hover:text-indigo-600 cursor-pointer"
+                >
+                  Open Popup
+                </button>
+              )}
+              {user.role === "hrd" && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate("hrd")}
+                  className="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                >
+                  Manage →
+                </button>
+              )}
+            </div>
           </div>
 
           {announcements.length === 0 ? (
@@ -521,10 +535,17 @@ export function DashboardHome({
                 <div
                   key={ann.id}
                   className={`p-4 ${
-                    ann.is_pinned ? "bg-indigo-50/30" : "bg-white"
+                    ann.priority === "critical"
+                      ? "bg-rose-50/40"
+                      : ann.priority === "warning"
+                        ? "bg-amber-50/40"
+                        : ann.is_pinned
+                          ? "bg-indigo-50/30"
+                          : "bg-white"
                   }`}
                 >
                   <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                    <AnnouncementPriorityBadge priority={ann.priority} />
                     <AnnouncementCategoryBadge category={ann.category} />
                     {ann.is_pinned && (
                       <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-full">

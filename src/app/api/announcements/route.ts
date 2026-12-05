@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { getCurrentUser, getSessionAuth } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
 import { notifyAllActiveUsers } from "@/lib/notifications";
-import type { AnnouncementCategory } from "@/lib/types";
+import type { AnnouncementCategory, AnnouncementPriority } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 const ALLOWED_CATEGORIES: AnnouncementCategory[] = ["info", "penting", "acara"];
+const ALLOWED_PRIORITIES: AnnouncementPriority[] = ["critical", "warning", "normal"];
 
 export async function GET() {
   try {
@@ -15,14 +16,23 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    await ensureDatabaseInitialized();
     const sql = getSql();
     const announcements = await sql`
       SELECT
         a.*,
+        COALESCE(a.priority, 'normal') AS priority,
         u.name AS author_name
       FROM announcements a
       LEFT JOIN users u ON u.id = a.created_by
-      ORDER BY a.is_pinned DESC, a.created_at DESC
+      ORDER BY
+        a.is_pinned DESC,
+        CASE COALESCE(a.priority, 'normal')
+          WHEN 'critical' THEN 0
+          WHEN 'warning' THEN 1
+          ELSE 2
+        END ASC,
+        a.created_at DESC
       LIMIT 50
     `;
 
@@ -56,6 +66,10 @@ export async function POST(request: Request) {
     const category: AnnouncementCategory = ALLOWED_CATEGORIES.includes(rawCat)
       ? rawCat
       : "info";
+    const rawPriority = String(body.priority || "normal") as AnnouncementPriority;
+    const priority: AnnouncementPriority = ALLOWED_PRIORITIES.includes(rawPriority)
+      ? rawPriority
+      : "normal";
     const isPinned = Boolean(body.is_pinned);
 
     if (title.length < 3 || content.length < 5) {
@@ -69,15 +83,22 @@ export async function POST(request: Request) {
     const sql = getSql();
 
     const inserted = await sql`
-      INSERT INTO announcements (title, content, category, is_pinned, created_by)
-      VALUES (${title}, ${content}, ${category}, ${isPinned}, ${user.id})
+      INSERT INTO announcements (title, content, category, priority, is_pinned, created_by)
+      VALUES (${title}, ${content}, ${category}, ${priority}, ${isPinned}, ${user.id})
       RETURNING *
     `;
+
+    const priorityPrefix =
+      priority === "critical"
+        ? "[CRITICAL] "
+        : priority === "warning"
+          ? "[WARNING] "
+          : "";
 
     await notifyAllActiveUsers(
       {
         category: "announcement",
-        title: `Announcement: ${title}`,
+        title: `${priorityPrefix}Announcement: ${title}`,
         message: content.slice(0, 160),
         targetTab: "dashboard",
       },

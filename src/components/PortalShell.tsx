@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   AlertCircle,
@@ -43,6 +43,7 @@ import { OrgTeamSection } from "./OrgTeamSection";
 import { HrCareSection } from "./HrCareSection";
 import { NotificationBell } from "./NotificationBell";
 import { UserProfileMenu } from "./UserProfileMenu";
+import { AnnouncementPopupModal } from "./AnnouncementPopupModal";
 import type { HrdSubTab } from "./HrdAdminSection";
 
 const HrdAdminSection = dynamic(
@@ -99,6 +100,9 @@ export function PortalShell() {
   const [notifRefreshKey, setNotifRefreshKey] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileTheme, setMobileTheme] = useState<ThemePreference>("light");
+  const [showAnnouncementPopup, setShowAnnouncementPopup] = useState(false);
+  const justLoggedInRef = useRef(false);
+  const ANN_POPUP_DISMISSED_KEY = "hrd_ann_popup_dismissed_uid";
 
   useEffect(() => {
     setMobileTheme(getStoredTheme());
@@ -147,6 +151,42 @@ export function PortalShell() {
   useEffect(() => {
     loadSession();
   }, [loadSession]);
+
+  // Show Announcement Popup automatically on Dashboard after user login (or fresh session)
+  useEffect(() => {
+    const uid = session?.user?.id;
+    const count = session?.announcements?.length ?? 0;
+    if (!uid || count === 0) return;
+
+    if (justLoggedInRef.current) {
+      justLoggedInRef.current = false;
+      setShowAnnouncementPopup(true);
+      return;
+    }
+
+    try {
+      const dismissedUid = window.sessionStorage.getItem(ANN_POPUP_DISMISSED_KEY);
+      if (dismissedUid !== String(uid)) {
+        setShowAnnouncementPopup(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [session?.user?.id, session?.announcements?.length]);
+
+  function handleDismissAnnouncementPopup() {
+    setShowAnnouncementPopup(false);
+    if (session?.user?.id) {
+      try {
+        window.sessionStorage.setItem(
+          ANN_POPUP_DISMISSED_KEY,
+          String(session.user.id)
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }
 
   const prefetchTabData = useCallback(
     (tab: PortalTab) => {
@@ -254,6 +294,12 @@ export function PortalShell() {
 
   async function handleLogout() {
     clearAllCache();
+    setShowAnnouncementPopup(false);
+    try {
+      window.sessionStorage.removeItem(ANN_POPUP_DISMISSED_KEY);
+    } catch {
+      // ignore storage errors
+    }
     await fetch("/api/auth/logout", { method: "POST" });
     setActiveTab("dashboard");
     await loadSession();
@@ -320,6 +366,13 @@ export function PortalShell() {
         databaseConfigured={session?.databaseConfigured ?? true}
         onLoginSuccess={() => {
           clearAllCache();
+          justLoggedInRef.current = true;
+          setActiveTab("dashboard");
+          try {
+            window.sessionStorage.removeItem(ANN_POPUP_DISMISSED_KEY);
+          } catch {
+            // ignore storage errors
+          }
           loadSession();
         }}
       />
@@ -674,6 +727,7 @@ export function PortalShell() {
               latestPayslip={session.latestPayslip ?? null}
               summary={session.summary}
               onNavigate={handleNavigate}
+              onOpenAnnouncementPopup={() => setShowAnnouncementPopup(true)}
             />
           )}
 
@@ -771,6 +825,18 @@ export function PortalShell() {
           </div>
         </nav>
       </div>
+
+      {/* Dashboard Login Announcement Popup */}
+      {showAnnouncementPopup &&
+        activeTab === "dashboard" &&
+        (session.announcements?.length ?? 0) > 0 && (
+          <AnnouncementPopupModal
+            announcements={session.announcements || []}
+            companyName={session.settings?.company_name || "NusantaraHR"}
+            userName={user.name}
+            onClose={handleDismissAnnouncementPopup}
+          />
+        )}
 
       {/* Change Password Modal */}
       {showChangePw && (

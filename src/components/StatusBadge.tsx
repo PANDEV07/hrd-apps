@@ -1,8 +1,17 @@
 "use client";
 
-import { CheckCircle2, Clock, MinusCircle, XCircle } from "lucide-react";
+import {
+  AlertOctagon,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Info,
+  MinusCircle,
+  XCircle,
+} from "lucide-react";
 import type {
   AnnouncementCategory,
+  AnnouncementPriority,
   AttendanceApprovalStatus,
   ConsultationMode,
   ConsultationStatus,
@@ -13,6 +22,7 @@ import type {
 } from "@/lib/types";
 import {
   ANNOUNCEMENT_CATEGORY_LABELS,
+  ANNOUNCEMENT_PRIORITY_LABELS,
   ATTENDANCE_APPROVAL_LABELS,
   CONSULTATION_MODE_LABELS,
   CONSULTATION_STATUS_LABELS,
@@ -75,6 +85,42 @@ export function AnnouncementCategoryBadge({
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[category]}`}
     >
       {ANNOUNCEMENT_CATEGORY_LABELS[category]}
+    </span>
+  );
+}
+
+export function AnnouncementPriorityBadge({
+  priority = "normal",
+}: {
+  priority?: AnnouncementPriority | string | null;
+}) {
+  const safe: AnnouncementPriority =
+    priority === "critical" || priority === "warning" || priority === "normal"
+      ? priority
+      : "normal";
+
+  if (safe === "critical") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold bg-rose-600 text-white shadow-xs">
+        <AlertOctagon className="w-3 h-3 shrink-0" />
+        {ANNOUNCEMENT_PRIORITY_LABELS.critical}
+      </span>
+    );
+  }
+
+  if (safe === "warning") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-600/30">
+        <AlertTriangle className="w-3 h-3 shrink-0" />
+        {ANNOUNCEMENT_PRIORITY_LABELS.warning}
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+      <Info className="w-3 h-3 shrink-0" />
+      {ANNOUNCEMENT_PRIORITY_LABELS.normal}
     </span>
   );
 }

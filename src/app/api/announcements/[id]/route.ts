@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { ensureDatabaseInitialized, getSql } from "@/lib/db";
+import type { AnnouncementPriority } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+const ALLOWED_PRIORITIES: AnnouncementPriority[] = ["critical", "warning", "normal"];
 
 export async function PATCH(
   request: Request,
@@ -27,29 +30,52 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const isPinned = Boolean(body.is_pinned);
+    const hasPinned = typeof body.is_pinned === "boolean";
+    const hasPriority =
+      typeof body.priority === "string" &&
+      ALLOWED_PRIORITIES.includes(body.priority as AnnouncementPriority);
+
+    if (!hasPinned && !hasPriority) {
+      return NextResponse.json(
+        { error: "Provide is_pinned or a valid priority (critical, warning, normal)." },
+        { status: 400 }
+      );
+    }
 
     await ensureDatabaseInitialized();
     const sql = getSql();
 
-    const updated = await sql`
-      UPDATE announcements
-      SET is_pinned = ${isPinned}
-      WHERE id = ${annId}
-      RETURNING *
-    `;
-
-    if (updated.length === 0) {
+    const existing = await sql`SELECT * FROM announcements WHERE id = ${annId} LIMIT 1`;
+    if (existing.length === 0) {
       return NextResponse.json(
         { error: "Announcement not found." },
         { status: 404 }
       );
     }
 
-    return NextResponse.json({
-      message: isPinned
+    const nextPinned = hasPinned
+      ? Boolean(body.is_pinned)
+      : Boolean(existing[0].is_pinned);
+    const nextPriority = hasPriority
+      ? (body.priority as AnnouncementPriority)
+      : ((existing[0].priority as AnnouncementPriority) || "normal");
+
+    const updated = await sql`
+      UPDATE announcements
+      SET is_pinned = ${nextPinned},
+          priority = ${nextPriority}
+      WHERE id = ${annId}
+      RETURNING *
+    `;
+
+    const msg = hasPriority
+      ? `Announcement status updated to ${nextPriority.toUpperCase()}.`
+      : nextPinned
         ? "Announcement pinned to the top."
-        : "Announcement unpinned.",
+        : "Announcement unpinned.";
+
+    return NextResponse.json({
+      message: msg,
       announcement: updated[0],
     });
   } catch (err) {

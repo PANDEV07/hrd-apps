@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
+  AlertOctagon,
+  AlertTriangle,
   Banknote,
   BookOpen,
   Check,
@@ -12,6 +14,7 @@ import {
   Eye,
   FileText,
   HeartHandshake,
+  Info,
   KeyRound,
   LocateFixed,
   MapPin,
@@ -28,6 +31,7 @@ import {
 } from "lucide-react";
 import type {
   AnnouncementCategory,
+  AnnouncementPriority,
   AnnouncementRecord,
   AttendanceRecord,
   CompanySettings,
@@ -48,6 +52,7 @@ import {
 } from "@/lib/clientCache";
 import {
   AnnouncementCategoryBadge,
+  AnnouncementPriorityBadge,
   ApprovalStepper,
   AttendanceApprovalBadge,
   AttendanceStatusBadge,
@@ -169,11 +174,13 @@ export function HrdAdminSection({
     title: string;
     content: string;
     category: AnnouncementCategory;
+    priority: AnnouncementPriority;
     is_pinned: boolean;
   }>({
     title: "",
     content: "",
     category: "info",
+    priority: "normal",
     is_pinned: false,
   });
 
@@ -584,7 +591,13 @@ export function HrdAdminSection({
       return;
     }
     setFeedback({ type: "success", text: data.message });
-    setAnnForm({ title: "", content: "", category: "info", is_pinned: false });
+    setAnnForm({
+      title: "",
+      content: "",
+      category: "info",
+      priority: "normal",
+      is_pinned: false,
+    });
     invalidateCache("/api/announcements");
     await loadAnnouncements(true);
     onUpdated();
@@ -597,6 +610,27 @@ export function HrdAdminSection({
       body: JSON.stringify({ is_pinned: !ann.is_pinned }),
     });
     if (res.ok) {
+      invalidateCache("/api/announcements");
+      await loadAnnouncements(true);
+      onUpdated();
+    }
+  }
+
+  async function handleChangeAnnouncementPriority(
+    ann: AnnouncementRecord,
+    nextPriority: AnnouncementPriority
+  ) {
+    const res = await fetch(`/api/announcements/${ann.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ priority: nextPriority }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setFeedback({
+        type: "success",
+        text: data.message || "Announcement status updated.",
+      });
       invalidateCache("/api/announcements");
       await loadAnnouncements(true);
       onUpdated();
@@ -1649,6 +1683,59 @@ export function HrdAdminSection({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Announcement Status
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        value: "normal" as AnnouncementPriority,
+                        label: "Normal",
+                        icon: Info,
+                        activeClass:
+                          "bg-emerald-50 border-emerald-500 text-emerald-800 ring-2 ring-emerald-500/20",
+                      },
+                      {
+                        value: "warning" as AnnouncementPriority,
+                        label: "Warning",
+                        icon: AlertTriangle,
+                        activeClass:
+                          "bg-amber-50 border-amber-500 text-amber-800 ring-2 ring-amber-500/20",
+                      },
+                      {
+                        value: "critical" as AnnouncementPriority,
+                        label: "Critical",
+                        icon: AlertOctagon,
+                        activeClass:
+                          "bg-rose-50 border-rose-500 text-rose-800 ring-2 ring-rose-500/20",
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const Icon = opt.icon;
+                    const active = annForm.priority === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() =>
+                          setAnnForm({ ...annForm, priority: opt.value })
+                        }
+                        className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                          active
+                            ? opt.activeClass
+                            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Category
                 </label>
                 <select
@@ -1729,8 +1816,9 @@ export function HrdAdminSection({
                     key={ann.id}
                     className="p-5 hover:bg-slate-50/70 transition flex items-start justify-between gap-4"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        <AnnouncementPriorityBadge priority={ann.priority} />
                         <AnnouncementCategoryBadge category={ann.category} />
                         {ann.is_pinned && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
@@ -1751,6 +1839,21 @@ export function HrdAdminSection({
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <select
+                        aria-label="Change announcement status"
+                        value={ann.priority || "normal"}
+                        onChange={(e) =>
+                          handleChangeAnnouncementPriority(
+                            ann,
+                            e.target.value as AnnouncementPriority
+                          )
+                        }
+                        className="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                      >
+                        <option value="normal">Normal</option>
+                        <option value="warning">Warning</option>
+                        <option value="critical">Critical</option>
+                      </select>
                       <button
                         type="button"
                         title={ann.is_pinned ? "Unpin" : "Pin to top"}

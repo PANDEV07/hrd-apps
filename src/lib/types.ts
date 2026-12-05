@@ -29,6 +29,8 @@ export type AttendanceApprovalStatus =
 
 export type AnnouncementCategory = "info" | "penting" | "acara";
 
+export type AnnouncementPriority = "critical" | "warning" | "normal";
+
 export type PayrollStatus = "draft" | "published" | "paid";
 
 export type ConsultationEntryType = "appointment" | "feedback";
@@ -253,6 +255,7 @@ export interface AnnouncementRecord {
   title: string;
   content: string;
   category: AnnouncementCategory;
+  priority?: AnnouncementPriority;
   is_pinned: boolean;
   created_by: number | null;
   author_name?: string | null;
@@ -330,6 +333,12 @@ export const ANNOUNCEMENT_CATEGORY_LABELS: Record<AnnouncementCategory, string> 
   info: "Information",
   penting: "Important",
   acara: "Event",
+};
+
+export const ANNOUNCEMENT_PRIORITY_LABELS: Record<AnnouncementPriority, string> = {
+  critical: "Critical",
+  warning: "Warning",
+  normal: "Normal",
 };
 
 export const PAYROLL_STATUS_LABELS: Record<PayrollStatus, string> = {

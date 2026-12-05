@@ -67,7 +67,13 @@ export async function ensureDatabaseInitialized(): Promise<void> {
             AND column_name = 'attachment_name'
         )
         AND to_regclass('public.hr_consultation_messages') IS NOT NULL
-        AND to_regclass('public.public_holidays') IS NOT NULL AS ready
+        AND to_regclass('public.public_holidays') IS NOT NULL
+        AND EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'announcements'
+            AND column_name = 'priority'
+        ) AS ready
     `;
     if ((schemaCheck[0] as { ready?: boolean })?.ready) {
       return;
@@ -227,9 +233,24 @@ export async function ensureDatabaseInitialized(): Promise<void> {
         category VARCHAR(20) NOT NULL DEFAULT 'info' CHECK (
           category IN ('info', 'penting', 'acara')
         ),
+        priority VARCHAR(20) NOT NULL DEFAULT 'normal' CHECK (
+          priority IN ('critical', 'warning', 'normal')
+        ),
         is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
         created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    await sql`
+      ALTER TABLE announcements
+      ADD COLUMN IF NOT EXISTS priority VARCHAR(20) NOT NULL DEFAULT 'normal'
+    `;
+    await sql`ALTER TABLE announcements DROP CONSTRAINT IF EXISTS announcements_priority_check`;
+    await sql`
+      ALTER TABLE announcements
+      ADD CONSTRAINT announcements_priority_check CHECK (
+        priority IN ('critical', 'warning', 'normal')
       )
     `;
 
