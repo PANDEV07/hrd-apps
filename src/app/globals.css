@@ -1,26 +1,116 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ============================================================================
+   Hallmark Material Theme: "WannaStay Atelier"
+   Warm Architectural Limestone Paper + Deep Botanical Pine + Brushed Brass
+   Eliminates generic AI indigo-purple palettes across all 19 components via
+   locked Tailwind v4 @theme tokens in OKLCH space.
+   ============================================================================ */
+@theme {
+  --font-sans: "Instrument Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Warm Architectural Stone (replaces sterile blue-tinted Tailwind slate) */
+  --color-slate-50: oklch(0.968 0.006 82);
+  --color-slate-100: oklch(0.942 0.008 80);
+  --color-slate-200: oklch(0.885 0.011 78);
+  --color-slate-300: oklch(0.808 0.013 76);
+  --color-slate-400: oklch(0.642 0.012 72);
+  --color-slate-500: oklch(0.515 0.012 70);
+  --color-slate-600: oklch(0.415 0.012 68);
+  --color-slate-700: oklch(0.325 0.011 66);
+  --color-slate-800: oklch(0.245 0.010 65);
+  --color-slate-900: oklch(0.185 0.010 62);
+  --color-slate-950: oklch(0.135 0.009 60);
+
+  /* Deep Botanical Pine (replaces generic AI indigo/purple globally) */
+  --color-indigo-50: oklch(0.955 0.018 172);
+  --color-indigo-100: oklch(0.908 0.032 172);
+  --color-indigo-200: oklch(0.828 0.048 172);
+  --color-indigo-300: oklch(0.718 0.064 172);
+  --color-indigo-400: oklch(0.578 0.074 172);
+  --color-indigo-500: oklch(0.455 0.072 172);
+  --color-indigo-600: oklch(0.372 0.066 172);
+  --color-indigo-700: oklch(0.312 0.058 172);
+  --color-indigo-800: oklch(0.258 0.048 172);
+  --color-indigo-900: oklch(0.212 0.038 172);
+  --color-indigo-950: oklch(0.165 0.028 172);
+}
+
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --paper: oklch(0.968 0.006 82);
+  --paper-card: oklch(0.996 0.002 85);
+  --paper-sidebar: oklch(0.952 0.007 80);
+  --paper-subtle: oklch(0.942 0.008 80);
+  --ink: oklch(0.185 0.010 62);
+  --ink-2: oklch(0.415 0.012 68);
+  --ink-muted: oklch(0.545 0.011 70);
+  --hairline: oklch(0.885 0.011 78);
+  --accent: oklch(0.372 0.066 172);
+  --accent-deep: oklch(0.235 0.042 172);
+  --brass: oklch(0.645 0.105 74);
+  --background: var(--paper);
+  --foreground: var(--ink);
 }
 
 html.dark {
   color-scheme: dark;
-  --background: #0b1120;
-  --foreground: #f1f5f9;
+  --paper: oklch(0.155 0.008 65);
+  --paper-card: oklch(0.195 0.009 65);
+  --paper-sidebar: oklch(0.172 0.008 65);
+  --paper-subtle: oklch(0.235 0.010 65);
+  --ink: oklch(0.935 0.007 80);
+  --ink-2: oklch(0.755 0.009 76);
+  --ink-muted: oklch(0.605 0.010 72);
+  --hairline: oklch(0.285 0.010 68);
+  --accent: oklch(0.565 0.088 172);
+  --accent-deep: oklch(0.215 0.032 172);
+  --brass: oklch(0.745 0.108 76);
+  --background: var(--paper);
+  --foreground: var(--ink);
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Custom sleek scrollbar */
+/* Editorial Display Utility */
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hallmark Floor Gate: Crisp Accessible Keyboard Focus States */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Hallmark Floor Gate: Respect Prefers-Reduced-Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subtle Architectural Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -31,58 +121,67 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: oklch(0.81 0.012 76);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: oklch(0.68 0.012 72);
+}
+
+/* Tactile Paper Elevation & Editorial Card Polish */
+.bg-white {
+  background-color: var(--paper-card);
+}
+
+.sidebar-surface {
+  background-color: var(--paper-sidebar);
 }
 
 /* ============================================================================
-   Comprehensive Dark Mode Surface, Border, Input & Soft-Badge Tokens
+   Midnight Atelier Dark Mode Surface, Border, Input & Soft-Badge Tokens
+   Warm Obsidian Charcoal (zero cold neon navy)
    ============================================================================ */
 html.dark body {
-  background-color: #0b1120;
-  color: #f1f5f9;
+  background-color: var(--paper);
+  color: var(--ink);
 }
 
 html.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: oklch(0.33 0.010 68);
 }
 
 html.dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: oklch(0.44 0.010 68);
 }
 
 /* Page canvas & containers */
 html.dark .bg-slate-50 {
-  background-color: #0b1120;
+  background-color: var(--paper);
 }
 
 html.dark .bg-white {
-  background-color: #111827;
+  background-color: var(--paper-card);
 }
 
 html.dark .bg-white\/90 {
-  background-color: rgba(17, 24, 39, 0.9);
+  background-color: color-mix(in oklch, var(--paper-card) 92%, transparent);
 }
 
 html.dark .bg-white\/95 {
-  background-color: rgba(17, 24, 39, 0.95);
+  background-color: color-mix(in oklch, var(--paper-card) 96%, transparent);
 }
 
-/* Keep primary CTA button on gradient hero banners crisp */
 html.dark .bg-white.text-indigo-700 {
-  background-color: #ffffff;
-  color: #4338ca;
+  background-color: var(--paper-card);
+  color: oklch(0.82 0.068 172);
 }
 
 html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/50,
 html.dark .bg-slate-50\/40,
 html.dark .bg-slate-100 {
-  background-color: #1e293b;
+  background-color: var(--paper-subtle);
 }
 
 /* Borders & Dividers */
@@ -91,68 +190,70 @@ html.dark .border-slate-200,
 html.dark .border-slate-200\/90,
 html.dark .border-slate-200\/80,
 html.dark .border-slate-200\/70 {
-  border-color: #1f2937;
+  border-color: var(--hairline);
 }
 
 html.dark .border-slate-300 {
-  border-color: #334155;
+  border-color: oklch(0.36 0.011 68);
 }
 
-html.dark .divide-slate-100 > :not(:first-child) {
-  border-color: #1f2937;
+html.dark .divide-slate-100 > :not(:first-child),
+html.dark .divide-slate-200 > :not(:first-child) {
+  border-color: var(--hairline);
 }
 
 /* Text hierarchy */
 html.dark .text-slate-900 {
-  color: #f1f5f9;
+  color: oklch(0.945 0.006 80);
 }
 
 html.dark .text-slate-800 {
-  color: #e2e8f0;
+  color: oklch(0.88 0.008 78);
 }
 
 html.dark .text-slate-700 {
-  color: #cbd5e1;
+  color: oklch(0.79 0.009 76);
 }
 
 html.dark .text-slate-600 {
-  color: #94a3b8;
+  color: oklch(0.68 0.010 74);
 }
 
 html.dark .text-slate-500 {
-  color: #94a3b8;
+  color: oklch(0.62 0.010 72);
 }
 
 /* Hover states */
 html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/80:hover,
 html.dark .hover\:bg-slate-50\/70:hover,
 html.dark .hover\:bg-slate-50\/50:hover,
 html.dark .hover\:bg-slate-100:hover,
 html.dark .hover\:bg-slate-100\/80:hover,
 html.dark .hover\:bg-slate-200:hover {
-  background-color: #1e293b;
+  background-color: oklch(0.255 0.010 66);
 }
 
 html.dark .hover\:text-slate-900:hover,
 html.dark .hover\:text-slate-700:hover {
-  color: #f8fafc;
+  color: oklch(0.96 0.005 80);
 }
 
 /* Form controls */
 html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 html.dark select,
 html.dark textarea {
-  background-color: #0f172a;
-  color: #f1f5f9;
-  border-color: #334155;
+  background-color: oklch(0.165 0.008 65);
+  color: oklch(0.94 0.006 80);
+  border-color: oklch(0.33 0.011 68);
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #64748b;
+  color: oklch(0.52 0.010 70);
 }
 
-/* Soft tinted surfaces & badges in Dark Mode */
+/* Soft tinted surfaces & badges in Dark Mode (Botanical Pine & Harmonized Semantics) */
 html.dark .bg-indigo-50,
 html.dark .bg-indigo-50\/80,
 html.dark .bg-indigo-50\/70,
@@ -160,33 +261,33 @@ html.dark .bg-indigo-50\/60,
 html.dark .bg-indigo-50\/50,
 html.dark .bg-indigo-50\/40,
 html.dark .bg-indigo-50\/30 {
-  background-color: rgba(79, 70, 229, 0.18);
+  background-color: oklch(0.26 0.042 172 / 0.45);
 }
 
 html.dark .border-indigo-100,
 html.dark .border-indigo-200,
 html.dark .border-indigo-200\/70,
 html.dark .border-indigo-300 {
-  border-color: rgba(99, 102, 241, 0.35);
+  border-color: oklch(0.45 0.068 172 / 0.45);
 }
 
 html.dark .text-indigo-600,
 html.dark .text-indigo-700,
 html.dark .text-indigo-800,
 html.dark .text-indigo-900 {
-  color: #a5b4fc;
+  color: oklch(0.79 0.088 172);
 }
 
 html.dark .bg-emerald-50,
 html.dark .bg-emerald-50\/80,
 html.dark .bg-emerald-50\/70,
 html.dark .bg-emerald-100 {
-  background-color: rgba(16, 185, 129, 0.16);
+  background-color: rgba(16, 185, 129, 0.14);
 }
 
 html.dark .border-emerald-200,
 html.dark .border-emerald-300 {
-  border-color: rgba(16, 185, 129, 0.35);
+  border-color: rgba(16, 185, 129, 0.32);
 }
 
 html.dark .text-emerald-700,
@@ -198,11 +299,11 @@ html.dark .text-emerald-950 {
 
 html.dark .bg-amber-50,
 html.dark .bg-amber-100 {
-  background-color: rgba(245, 158, 11, 0.16);
+  background-color: rgba(217, 119, 6, 0.15);
 }
 
 html.dark .border-amber-200 {
-  border-color: rgba(245, 158, 11, 0.35);
+  border-color: rgba(217, 119, 6, 0.34);
 }
 
 html.dark .text-amber-700,
@@ -213,11 +314,11 @@ html.dark .text-amber-900 {
 
 html.dark .bg-rose-50,
 html.dark .bg-rose-100 {
-  background-color: rgba(244, 63, 94, 0.16);
+  background-color: rgba(225, 29, 72, 0.15);
 }
 
 html.dark .border-rose-200 {
-  border-color: rgba(244, 63, 94, 0.35);
+  border-color: rgba(225, 29, 72, 0.34);
 }
 
 html.dark .text-rose-600,
@@ -227,11 +328,11 @@ html.dark .text-rose-700 {
 
 html.dark .bg-sky-50,
 html.dark .bg-sky-100 {
-  background-color: rgba(14, 165, 233, 0.16);
+  background-color: rgba(14, 165, 233, 0.14);
 }
 
 html.dark .border-sky-200 {
-  border-color: rgba(14, 165, 233, 0.35);
+  border-color: rgba(14, 165, 233, 0.32);
 }
 
 html.dark .text-sky-700,
@@ -243,11 +344,11 @@ html.dark .bg-purple-50,
 html.dark .bg-purple-50\/80,
 html.dark .bg-purple-50\/70,
 html.dark .bg-purple-100 {
-  background-color: rgba(168, 85, 247, 0.18);
+  background-color: rgba(147, 51, 234, 0.15);
 }
 
 html.dark .border-purple-200 {
-  border-color: rgba(168, 85, 247, 0.35);
+  border-color: rgba(147, 51, 234, 0.32);
 }
 
 html.dark .text-purple-700,
@@ -257,7 +358,7 @@ html.dark .text-purple-900 {
 }
 
 html.dark .bg-pink-50 {
-  background-color: rgba(236, 72, 153, 0.16);
+  background-color: rgba(219, 39, 119, 0.15);
 }
 
 html.dark .text-pink-600,
@@ -266,11 +367,11 @@ html.dark .text-pink-700 {
 }
 
 html.dark .bg-teal-50 {
-  background-color: rgba(20, 184, 166, 0.16);
+  background-color: rgba(13, 148, 136, 0.15);
 }
 
 html.dark .border-teal-200 {
-  border-color: rgba(20, 184, 166, 0.35);
+  border-color: rgba(13, 148, 136, 0.32);
 }
 
 html.dark .text-teal-600,
@@ -280,32 +381,44 @@ html.dark .text-teal-800 {
 }
 
 html.dark .bg-orange-50 {
-  background-color: rgba(249, 115, 22, 0.16);
+  background-color: rgba(234, 88, 12, 0.15);
 }
 
 html.dark .text-orange-700 {
   color: #fdba74;
 }
 
+html.dark .bg-violet-50 {
+  background-color: rgba(124, 58, 237, 0.15);
+}
+
+html.dark .border-violet-200 {
+  border-color: rgba(124, 58, 237, 0.32);
+}
+
+html.dark .text-violet-700 {
+  color: #c4b5fd;
+}
+
 /* Keep printable official payslip always crisp white paper */
 html.dark #printable-payslip {
   background-color: #ffffff;
-  color: #0f172a;
+  color: #1c1917;
 }
 
 html.dark #printable-payslip .text-slate-900,
 html.dark #printable-payslip .text-slate-800,
 html.dark #printable-payslip .text-slate-700 {
-  color: #0f172a;
+  color: #1c1917;
 }
 
 html.dark #printable-payslip .text-slate-600,
 html.dark #printable-payslip .text-slate-500 {
-  color: #475569;
+  color: #57534e;
 }
 
 html.dark #printable-payslip .bg-slate-50 {
-  background-color: #f8fafc;
+  background-color: #f7f5f0;
 }
 
 /* Clean PDF / Print styling specifically for Payslip printing */

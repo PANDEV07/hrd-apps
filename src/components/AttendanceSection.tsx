@@ -382,38 +382,38 @@ export function AttendanceSection({
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* Mobile Quick Status Bar */}
-      <div className="xl:hidden rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-700 text-white p-4 shadow-sm">
+      <div className="xl:hidden rounded-xl bg-[#132622] border border-[#223d37] text-[#f4f1ea] p-4">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div>
-            <p className="text-[11px] text-indigo-100 font-medium">
+            <p className="text-[11px] text-[#a7bcb6] font-medium">
               {formatFullDateID()}
             </p>
-            <p className="font-mono text-2xl font-extrabold tracking-wider">
+            <p className="font-mono text-2xl font-semibold tracking-tight tabular-nums">
               <WibClock />{" "}
-              <span className="text-xs font-sans font-semibold text-indigo-200">
+              <span className="text-xs font-sans font-medium text-[#c7a76c]">
                 WITA
               </span>
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-xl bg-white/15 text-[11px] font-bold">
+          <span className="px-2.5 py-1 rounded-md bg-white/10 border border-white/10 font-mono text-[11px] font-medium tabular-nums">
             {settings?.work_start_time || "08:00"} –{" "}
             {settings?.work_end_time || "17:00"}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="bg-white/15 backdrop-blur-xs rounded-xl px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wider text-indigo-100">
+          <div className="bg-white/5 border border-white/10 rounded-lg px-3 py-2">
+            <p className="text-[10px] uppercase tracking-wider text-[#9cb4ad]">
               Clock In
             </p>
-            <p className="text-sm font-extrabold">
+            <p className="font-mono text-sm font-semibold tabular-nums mt-0.5">
               {formatTimeWIB(todayAttendance?.clock_in_at)}
             </p>
           </div>
-          <div className="bg-white/15 backdrop-blur-xs rounded-xl px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wider text-indigo-100">
+          <div className="bg-white/5 border border-white/10 rounded-lg px-3 py-2">
+            <p className="text-[10px] uppercase tracking-wider text-[#9cb4ad]">
               Clock Out
             </p>
-            <p className="text-sm font-extrabold">
+            <p className="font-mono text-sm font-semibold tabular-nums mt-0.5">
               {formatTimeWIB(todayAttendance?.clock_out_at)}
             </p>
           </div>

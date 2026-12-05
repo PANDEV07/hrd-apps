@@ -922,21 +922,21 @@ export function RequestFormSection({
 
         {/* Right Quota & Guidance Card */}
         <div className="xl:col-span-5 space-y-6">
-          <div className="bg-gradient-to-br from-indigo-600 to-blue-700 rounded-2xl p-6 text-white shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-100">
-              Your Annual Leave Balance
+          <div className="bg-[#132622] border border-[#223d37] rounded-xl p-6 text-[#f4f1ea]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#a7bcb6]">
+              Annual Leave Balance
             </p>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-4xl font-extrabold">
+            <div className="mt-3 flex items-baseline gap-2.5">
+              <span className="font-display text-4xl font-medium tabular-nums text-[#faf8f3]">
                 {remainingAnnualLeave}
               </span>
-              <span className="text-sm text-indigo-100">
-                day(s) remaining out of {user.annual_leave_quota} days
+              <span className="text-xs text-[#b9cbc5] tabular-nums">
+                day(s) remaining of {user.annual_leave_quota} days
               </span>
             </div>
-            <div className="mt-4 h-2.5 w-full rounded-full bg-white/20 overflow-hidden">
+            <div className="mt-4 h-1.5 w-full rounded-full bg-white/12 overflow-hidden">
               <div
-                className="h-full bg-white rounded-full transition-all"
+                className="h-full bg-[#c7a76c] rounded-full transition-all"
                 style={{
                   width: `${Math.min(
                     100,
@@ -949,8 +949,11 @@ export function RequestFormSection({
                 }}
               />
             </div>
-            <p className="text-xs text-indigo-100 mt-2.5">
-              Used this year: <strong>{user.annual_leave_used} day(s)</strong>
+            <p className="text-xs text-[#a7bcb6] mt-3 tabular-nums">
+              Used this year:{" "}
+              <strong className="font-mono text-[#faf8f3]">
+                {user.annual_leave_used} day(s)
+              </strong>
             </p>
           </div>
 

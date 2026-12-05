@@ -1,24 +1,66 @@
 "use client";
 
 import { useState } from "react";
-import {
-  AlertTriangle,
-  Banknote,
-  Building2,
-  CalendarCheck2,
-  Camera,
-  Database,
-  Lock,
-  Mail,
-  ShieldCheck,
-  User,
-  UserCheck,
-} from "lucide-react";
+import { AlertTriangle, ArrowRight, Database, Lock, Mail } from "lucide-react";
 
 interface LoginViewProps {
   databaseConfigured: boolean;
   onLoginSuccess: () => void;
 }
+
+const DEMO_ACCOUNTS = [
+  {
+    code: "FO-STF-01",
+    label: "Nadia Kusuma",
+    role: "Front Desk Attendant · Staff",
+    email: "fo.staff1@perusahaan.id",
+    pw: "karyawan123",
+  },
+  {
+    code: "FO-SPV-01",
+    label: "Rizky Pratama",
+    role: "Front Office Supervisor · SPV",
+    email: "fo.spv@perusahaan.id",
+    pw: "karyawan123",
+  },
+  {
+    code: "FO-MGR-01",
+    label: "Budi Santoso",
+    role: "Front Office Manager · Dept Head",
+    email: "fo.manager@perusahaan.id",
+    pw: "karyawan123",
+  },
+  {
+    code: "HRD-001",
+    label: "Siti Rahmawati",
+    role: "HRD Manager · HR Admin",
+    email: "hrd@perusahaan.id",
+    pw: "hrd12345",
+  },
+];
+
+const PORTAL_CAPABILITIES = [
+  {
+    index: "01",
+    title: "Attendance Verification",
+    detail: "Live WITA clock-in with office radius and camera log",
+  },
+  {
+    index: "02",
+    title: "Leave & Religious Holidays",
+    detail: "Two-stage Manager to HR approval with yearly holiday calendar",
+  },
+  {
+    index: "03",
+    title: "Monthly Payroll & Payslips",
+    detail: "Itemized earnings, overtime calculation, and printable PDF",
+  },
+  {
+    index: "04",
+    title: "SOP, Regulations & HR Care",
+    detail: "Company handbook library and confidential two-way HR chat",
+  },
+];
 
 export function LoginView({
   databaseConfigured,
@@ -57,91 +99,94 @@ export function LoginView({
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl shadow-2xl overflow-hidden border border-white/10">
-        {/* Left Brand Panel */}
-        <div className="lg:col-span-6 bg-gradient-to-br from-indigo-600 via-indigo-700 to-blue-800 p-8 sm:p-10 text-white flex flex-col justify-between relative overflow-hidden">
-          <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-sky-400/15 blur-2xl pointer-events-none" />
-
-          <div className="relative z-10">
-            <div className="inline-flex items-center gap-2.5 bg-white/15 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 mb-8">
-              <Building2 className="w-5 h-5 text-sky-200" />
-              <span className="font-bold tracking-tight text-sm">
-                NusantaraHR Portal
-              </span>
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-slate-50">
+      {/* Left Architectural Brand Column */}
+      <aside className="lg:col-span-5 bg-[#132622] text-[#f4f1ea] px-7 py-9 sm:px-12 sm:py-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[#213a34]">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-md bg-[#f4f1ea] text-[#132622] font-display text-lg font-semibold flex items-center justify-center shrink-0">
+              N
             </div>
-
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-              Unified HR Attendance, Leave &amp; Payroll Portal
-            </h1>
-            <p className="mt-4 text-indigo-100 text-sm sm:text-base leading-relaxed">
-              Manage daily GPS &amp; selfie attendance, leave requests, sick
-              leave, overtime, attendance corrections, and monthly payslips in
-              one modern workspace.
-            </p>
+            <div className="leading-tight">
+              <p className="text-sm font-semibold tracking-tight text-[#f4f1ea]">
+                NusantaraHR
+              </p>
+              <p className="text-[11px] text-[#a7bcb6]">
+                WannaStay Hospitality Group
+              </p>
+            </div>
           </div>
 
-          <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-10">
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
-              <Camera className="w-5 h-5 text-sky-200 mb-2" />
-              <p className="font-semibold text-sm">GPS &amp; Selfie Attendance</p>
-              <p className="text-xs text-indigo-100/80 mt-0.5">
-                Mobile-friendly clock-in with office radius &amp; live camera
-              </p>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
-              <CalendarCheck2 className="w-5 h-5 text-emerald-200 mb-2" />
-              <p className="font-semibold text-sm">Leave, Overtime &amp; Permits</p>
-              <p className="text-xs text-indigo-100/80 mt-0.5">
-                Unified request form with auto leave balance &amp; attachments
-              </p>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
-              <Banknote className="w-5 h-5 text-amber-200 mb-2" />
-              <p className="font-semibold text-sm">Payroll &amp; Digital Payslips</p>
-              <p className="text-xs text-indigo-100/80 mt-0.5">
-                Auto-calculated salary, overtime, deductions &amp; PDF print
-              </p>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
-              <ShieldCheck className="w-5 h-5 text-purple-200 mb-2" />
-              <p className="font-semibold text-sm">HR Admin Console</p>
-              <p className="text-xs text-indigo-100/80 mt-0.5">
-                Approvals, employee management, announcements &amp; CSV export
-              </p>
-            </div>
+          <div className="mt-10 lg:mt-14 max-w-md">
+            <h1 className="font-display text-3xl sm:text-[38px] font-medium leading-[1.14] text-[#faf8f3]">
+              People operations for WannaStay properties.
+            </h1>
+            <p className="mt-4 text-sm text-[#b9cbc5] leading-relaxed max-w-[46ch]">
+              One internal workspace for daily shift attendance, leave &amp;
+              religious holiday requests, monthly payslips, and company
+              regulations.
+            </p>
           </div>
         </div>
 
-        {/* Right Login Form */}
-        <div className="lg:col-span-6 p-8 sm:p-10 flex flex-col justify-center">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-slate-900">
-              Sign In to Your Account
+        <div className="mt-10 lg:mt-12">
+          <div className="divide-y divide-white/10 border-t border-b border-white/10">
+            {PORTAL_CAPABILITIES.map((item) => (
+              <div
+                key={item.index}
+                className="py-3.5 flex items-baseline gap-4"
+              >
+                <span className="font-mono text-[11px] text-[#c7a76c] tabular-nums shrink-0">
+                  {item.index}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[#f4f1ea]">
+                    {item.title}
+                  </p>
+                  <p className="text-xs text-[#9cb4ad] mt-0.5 leading-snug">
+                    {item.detail}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-6 text-[11px] text-[#839e96] font-mono tabular-nums">
+            Internal Portal · Central Indonesia Time (WITA, UTC+8)
+          </p>
+        </div>
+      </aside>
+
+      {/* Right Authentication Workspace */}
+      <main className="lg:col-span-7 flex items-center justify-center px-6 py-10 sm:px-12">
+        <div className="w-full max-w-[430px]">
+          <div className="mb-7">
+            <h2 className="font-display text-3xl font-medium text-slate-900">
+              Sign in
             </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Use your registered company email and password to access the HR
-              portal.
+            <p className="text-sm text-slate-500 mt-1.5">
+              Enter your company email and password to open your staff record.
             </p>
           </div>
 
           {!databaseConfigured && (
-            <div className="mb-6 rounded-2xl bg-amber-50 border border-amber-200 p-4 text-amber-900">
+            <div className="mb-6 rounded-lg bg-amber-50 border border-amber-200 p-4 text-amber-900">
               <div className="flex items-start gap-3">
-                <Database className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <Database className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <div className="text-xs leading-relaxed">
-                  <p className="font-bold text-amber-900 mb-1">
-                    Neon DATABASE_URL Not Configured
+                  <p className="font-semibold text-amber-900 mb-1">
+                    DATABASE_URL not configured
                   </p>
                   <p>
                     Add your Neon Postgres{" "}
-                    <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono">
+                    <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">
                       DATABASE_URL
                     </code>{" "}
-                    in <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono">.env.local</code>{" "}
-                    or Vercel <strong>Environment Variables</strong>, then
-                    reload the page.
+                    in{" "}
+                    <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">
+                      .env.local
+                    </code>{" "}
+                    or Vercel Environment Variables, then reload.
                   </p>
                 </div>
               </div>
@@ -149,43 +194,54 @@ export function LoginView({
           )}
 
           {error && (
-            <div className="mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700 flex items-start gap-2.5">
+            <div className="mb-5 rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-medium text-rose-700 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form
+            onSubmit={handleSubmit}
+            className="bg-white rounded-xl border border-slate-200 p-6 space-y-4"
+          >
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+              <label
+                htmlFor="login-email"
+                className="block text-xs font-semibold text-slate-700 mb-1.5"
+              >
                 Work Email
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-email"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                  placeholder="name@perusahaan.id"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-indigo-600 transition"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-semibold text-slate-700 mb-1.5"
+              >
                 Password
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-password"
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-indigo-600 transition"
                 />
               </div>
             </div>
@@ -193,113 +249,56 @@ export function LoginView({
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-semibold text-sm shadow-sm transition cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-semibold text-sm transition cursor-pointer inline-flex items-center justify-center gap-2"
             >
-              {loading ? "Signing in..." : "Sign In to HR Portal"}
+              {loading ? "Signing in..." : "Sign in"}
+              {!loading && <ArrowRight className="w-4 h-4" />}
             </button>
           </form>
 
-          {/* Quick Demo Accounts */}
-          <div className="mt-7 pt-6 border-t border-slate-200">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-              Quick Demo Access (4 Levels)
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setEmail("fo.staff1@perusahaan.id");
-                  setPassword("karyawan123");
-                  performLogin("fo.staff1@perusahaan.id", "karyawan123");
-                }}
-                className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 text-left transition cursor-pointer"
-              >
-                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                  <User className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">
-                    Staff (Nadia)
-                  </p>
-                  <p className="text-[10px] text-slate-500 truncate">
-                    Front Desk • FO
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setEmail("fo.spv@perusahaan.id");
-                  setPassword("karyawan123");
-                  performLogin("fo.spv@perusahaan.id", "karyawan123");
-                }}
-                className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-amber-300 hover:bg-amber-50/50 text-left transition cursor-pointer"
-              >
-                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                  <UserCheck className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">
-                    SPV (Rizky)
-                  </p>
-                  <p className="text-[10px] text-slate-500 truncate">
-                    Supervisor • FO
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setEmail("fo.manager@perusahaan.id");
-                  setPassword("karyawan123");
-                  performLogin("fo.manager@perusahaan.id", "karyawan123");
-                }}
-                className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-sky-300 hover:bg-sky-50/50 text-left transition cursor-pointer"
-              >
-                <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
-                  <UserCheck className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">
-                    Manager (Budi)
-                  </p>
-                  <p className="text-[10px] text-slate-500 truncate">
-                    FO Manager
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setEmail("hrd@perusahaan.id");
-                  setPassword("hrd12345");
-                  performLogin("hrd@perusahaan.id", "hrd12345");
-                }}
-                className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 text-left transition cursor-pointer"
-              >
-                <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">
-                    HRD Manager
-                  </p>
-                  <p className="text-[10px] text-slate-500 truncate">
-                    Siti • HR Admin
-                  </p>
-                </div>
-              </button>
+          {/* Compact Role Directory for Quick Evaluation */}
+          <div className="mt-7">
+            <div className="flex items-center justify-between mb-2.5">
+              <p className="text-xs font-semibold text-slate-600">
+                Demo Directory
+              </p>
+              <span className="text-[11px] text-slate-400">
+                Click any role to enter
+              </span>
+            </div>
+            <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.code}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setEmail(acc.email);
+                    setPassword(acc.pw);
+                    performLogin(acc.email, acc.pw);
+                  }}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition cursor-pointer group disabled:opacity-60"
+                >
+                  <div className="min-w-0 flex items-center gap-3">
+                    <span className="font-mono text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                      {acc.code}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-900 truncate">
+                        {acc.label}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {acc.role}
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-indigo-600 transition shrink-0" />
+                </button>
+              ))}
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

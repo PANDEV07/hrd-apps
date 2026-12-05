@@ -22,5 +22,9 @@ export function WibClock({ className }: { className?: string }) {
     return () => clearInterval(t);
   }, []);
 
-  return <span className={className}>{clockText || "--:--:--"}</span>;
+  return (
+    <span className={`tabular-nums ${className || ""}`}>
+      {clockText || "--:--:--"}
+    </span>
+  );
 }
