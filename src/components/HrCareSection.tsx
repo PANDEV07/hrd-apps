@@ -483,43 +483,43 @@ export function HrCareSection({ user, onUpdated }: HrCareSectionProps) {
 
         {/* Right: Confidentiality & Safe Space Guide */}
         <div className="xl:col-span-5 space-y-5">
-          <div className="rounded-xl bg-[#132622] border border-[#223d37] p-6 text-[#f4f1ea]">
-            <div className="flex items-center gap-3 pb-4 border-b border-white/10">
-              <div className="w-9 h-9 rounded-lg bg-white/8 border border-white/12 flex items-center justify-center shrink-0">
-                <Shield className="w-4 h-4 text-[#c7a76c]" />
+          <div className="rounded-2xl bg-gradient-to-br from-purple-700 via-indigo-700 to-slate-900 p-6 text-white shadow-sm">
+            <div className="flex items-center gap-2.5 mb-3">
+              <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+                <Shield className="w-5 h-5 text-purple-200" />
               </div>
               <div>
-                <h3 className="font-display text-lg font-medium text-[#faf8f3] leading-tight">
+                <h3 className="text-sm font-extrabold">
                   Confidential Safe Space
                 </h3>
-                <p className="text-[11px] text-[#a7bcb6] mt-0.5">
-                  Direct two-way HR channel with strict anonymity option
+                <p className="text-[11px] text-purple-200">
+                  Built for openness, psychological safety &amp; trust
                 </p>
               </div>
             </div>
-            <ul className="space-y-3 text-xs text-[#c8d8d3] leading-relaxed mt-4">
-              <li className="flex items-start gap-2.5">
-                <Lock className="w-3.5 h-3.5 text-[#c7a76c] shrink-0 mt-0.5" />
+            <ul className="space-y-2.5 text-xs text-indigo-100 leading-relaxed mt-4">
+              <li className="flex items-start gap-2">
+                <Lock className="w-3.5 h-3.5 text-purple-300 shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#faf8f3]">True Anonymous Mode:</strong>{" "}
-                  When enabled, HR cannot see your name, employee ID, or
-                  department anywhere in the thread.
+                  <strong>True Anonymous Mode:</strong> When enabled, HR cannot
+                  see your name, employee ID, or department anywhere in the
+                  system.
                 </span>
               </li>
-              <li className="flex items-start gap-2.5">
-                <MessageSquareHeart className="w-3.5 h-3.5 text-[#c7a76c] shrink-0 mt-0.5" />
+              <li className="flex items-start gap-2">
+                <MessageSquareHeart className="w-3.5 h-3.5 text-pink-300 shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#faf8f3]">Continuous Replies:</strong>{" "}
-                  Exchange messages back and forth with HR without limits until
-                  either side clicks <strong>Close Chat</strong>.
+                  <strong>Private HR Replies:</strong> Even when you submit
+                  anonymously, HR&apos;s response and schedule details will
+                  still appear privately in your personal history below.
                 </span>
               </li>
-              <li className="flex items-start gap-2.5">
-                <CalendarClock className="w-3.5 h-3.5 text-[#c7a76c] shrink-0 mt-0.5" />
+              <li className="flex items-start gap-2">
+                <CalendarClock className="w-3.5 h-3.5 text-sky-300 shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#faf8f3]">Flexible 1-on-1 Sessions:</strong>{" "}
-                  Request an in-person meeting at the HR office, online call, or
-                  private written thread.
+                  <strong>Flexible 1-on-1 Sessions:</strong> Choose in-person
+                  meetings at the HR office, online video/voice calls, or
+                  private online chat.
                 </span>
               </li>
             </ul>

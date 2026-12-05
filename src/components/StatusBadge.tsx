@@ -22,40 +22,19 @@ import {
 } from "@/lib/types";
 
 export function RequestStatusBadge({ status }: { status: RequestStatus }) {
-  const styles: Record<RequestStatus, { badge: string; dot: string }> = {
-    pending: {
-      badge: "bg-amber-50 text-amber-800 border-amber-200",
-      dot: "bg-amber-500",
-    },
-    pending_manager: {
-      badge: "bg-amber-50 text-amber-800 border-amber-200",
-      dot: "bg-amber-500",
-    },
-    pending_hr: {
-      badge: "bg-sky-50 text-sky-800 border-sky-200",
-      dot: "bg-sky-500",
-    },
-    approved: {
-      badge: "bg-emerald-50 text-emerald-800 border-emerald-200",
-      dot: "bg-emerald-600",
-    },
-    rejected: {
-      badge: "bg-rose-50 text-rose-700 border-rose-200",
-      dot: "bg-rose-600",
-    },
-    cancelled: {
-      badge: "bg-slate-100 text-slate-600 border-slate-200",
-      dot: "bg-slate-400",
-    },
+  const styles: Record<RequestStatus, string> = {
+    pending: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    pending_manager: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    pending_hr: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    approved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    rejected: "bg-rose-50 text-rose-700 ring-rose-600/20",
+    cancelled: "bg-slate-100 text-slate-600 ring-slate-500/20",
   };
-
-  const s = styles[status] || styles.pending_manager;
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold border ${s.badge}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${styles[status] || styles.pending_manager}`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.dot}`} />
       {REQUEST_STATUS_LABELS[status] || status}
     </span>
   );
@@ -63,17 +42,17 @@ export function RequestStatusBadge({ status }: { status: RequestStatus }) {
 
 export function RequestTypeBadge({ type }: { type: RequestType }) {
   const styles: Record<RequestType, string> = {
-    cuti: "bg-indigo-50 text-indigo-800 border-indigo-200",
-    sakit: "bg-rose-50 text-rose-700 border-rose-200",
-    izin_pulang_cepat: "bg-orange-50 text-orange-800 border-orange-200",
-    izin_datang_terlambat: "bg-sky-50 text-sky-800 border-sky-200",
-    lembur: "bg-slate-100 text-slate-700 border-slate-200",
-    koreksi_absensi: "bg-teal-50 text-teal-800 border-teal-200",
+    cuti: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+    sakit: "bg-rose-50 text-rose-700 ring-rose-600/20",
+    izin_pulang_cepat: "bg-orange-50 text-orange-700 ring-orange-600/20",
+    izin_datang_terlambat: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    lembur: "bg-purple-50 text-purple-700 ring-purple-600/20",
+    koreksi_absensi: "bg-teal-50 text-teal-700 ring-teal-600/20",
   };
 
   return (
     <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold border ${styles[type]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${styles[type]}`}
     >
       {REQUEST_TYPE_LABELS[type]}
     </span>
@@ -86,14 +65,14 @@ export function AnnouncementCategoryBadge({
   category: AnnouncementCategory;
 }) {
   const styles: Record<AnnouncementCategory, string> = {
-    info: "bg-slate-100 text-slate-700 border-slate-200",
-    penting: "bg-rose-50 text-rose-700 border-rose-200",
-    acara: "bg-amber-50 text-amber-800 border-amber-200",
+    info: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    penting: "bg-rose-50 text-rose-700 ring-rose-600/20",
+    acara: "bg-purple-50 text-purple-700 ring-purple-600/20",
   };
 
   return (
     <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide border ${styles[category]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[category]}`}
     >
       {ANNOUNCEMENT_CATEGORY_LABELS[category]}
     </span>
@@ -101,28 +80,16 @@ export function AnnouncementCategoryBadge({
 }
 
 export function PayrollStatusBadge({ status }: { status: PayrollStatus }) {
-  const styles: Record<PayrollStatus, { badge: string; dot: string }> = {
-    draft: {
-      badge: "bg-slate-100 text-slate-600 border-slate-200",
-      dot: "bg-slate-400",
-    },
-    published: {
-      badge: "bg-sky-50 text-sky-800 border-sky-200",
-      dot: "bg-sky-500",
-    },
-    paid: {
-      badge: "bg-emerald-50 text-emerald-800 border-emerald-200",
-      dot: "bg-emerald-600",
-    },
+  const styles: Record<PayrollStatus, string> = {
+    draft: "bg-slate-100 text-slate-600 ring-slate-500/20",
+    published: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    paid: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   };
-
-  const s = styles[status];
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold border ${s.badge}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[status]}`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.dot}`} />
       {PAYROLL_STATUS_LABELS[status]}
     </span>
   );
@@ -147,16 +114,16 @@ export function AttendanceApprovalBadge({
     : "pending_manager";
 
   const styles: Record<AttendanceApprovalStatus, string> = {
-    pending: "bg-amber-50 text-amber-800 border-amber-200",
-    pending_manager: "bg-amber-50 text-amber-800 border-amber-200",
-    pending_hr: "bg-sky-50 text-sky-800 border-sky-200",
-    approved: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    rejected: "bg-rose-50 text-rose-700 border-rose-200",
+    pending: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    pending_manager: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    pending_hr: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    approved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    rejected: "bg-rose-50 text-rose-700 ring-rose-600/20",
   };
 
   return (
     <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold border ${styles[safe]}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[safe]}`}
     >
       {ATTENDANCE_APPROVAL_LABELS[safe]}
     </span>
@@ -318,7 +285,7 @@ export function AttendanceStatusBadge({
 }) {
   if (!status) {
     return (
-      <span className="inline-flex items-center rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+      <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
         Not recorded
       </span>
     );
@@ -327,15 +294,13 @@ export function AttendanceStatusBadge({
   if (type === "in") {
     if (status === "on_time") {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 border border-emerald-200">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
           On Time
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 border border-amber-200">
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+      <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">
         Late
       </span>
     );
@@ -343,20 +308,20 @@ export function AttendanceStatusBadge({
 
   if (status === "early_leave") {
     return (
-      <span className="inline-flex items-center rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-800 border border-orange-200">
+      <span className="inline-flex items-center rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-semibold text-orange-700 ring-1 ring-inset ring-orange-600/20">
         Early Leave
       </span>
     );
   }
   if (status === "overtime") {
     return (
-      <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 border border-indigo-200">
+      <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
         Overtime
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 border border-emerald-200">
+    <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
       Normal
     </span>
   );
@@ -367,34 +332,17 @@ export function ConsultationStatusBadge({
 }: {
   status: ConsultationStatus;
 }) {
-  const styles: Record<ConsultationStatus, { badge: string; dot: string }> = {
-    open: {
-      badge: "bg-amber-50 text-amber-800 border-amber-200",
-      dot: "bg-amber-500",
-    },
-    in_review: {
-      badge: "bg-sky-50 text-sky-800 border-sky-200",
-      dot: "bg-sky-500",
-    },
-    scheduled: {
-      badge: "bg-indigo-50 text-indigo-800 border-indigo-200",
-      dot: "bg-indigo-600",
-    },
-    resolved: {
-      badge: "bg-emerald-50 text-emerald-800 border-emerald-200",
-      dot: "bg-emerald-600",
-    },
-    closed: {
-      badge: "bg-slate-100 text-slate-600 border-slate-200",
-      dot: "bg-slate-400",
-    },
+  const styles: Record<ConsultationStatus, string> = {
+    open: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    in_review: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    scheduled: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+    resolved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    closed: "bg-slate-100 text-slate-600 ring-slate-500/20",
   };
-  const s = styles[status] || styles.open;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold border ${s.badge}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${styles[status] || styles.open}`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.dot}`} />
       {CONSULTATION_STATUS_LABELS[status] || status}
     </span>
   );
@@ -402,15 +350,15 @@ export function ConsultationStatusBadge({
 
 export function ConsultationModeBadge({ mode }: { mode: ConsultationMode }) {
   const styles: Record<ConsultationMode, string> = {
-    curhat: "bg-rose-50 text-rose-700 border-rose-200",
-    administrative: "bg-indigo-50 text-indigo-800 border-indigo-200",
-    workplace_issue: "bg-orange-50 text-orange-800 border-orange-200",
-    career: "bg-teal-50 text-teal-800 border-teal-200",
-    other: "bg-slate-100 text-slate-700 border-slate-200",
+    curhat: "bg-pink-50 text-pink-700 ring-pink-600/20",
+    administrative: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+    workplace_issue: "bg-orange-50 text-orange-700 ring-orange-600/20",
+    career: "bg-teal-50 text-teal-700 ring-teal-600/20",
+    other: "bg-slate-100 text-slate-700 ring-slate-500/20",
   };
   return (
     <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold border ${styles[mode] || styles.other}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${styles[mode] || styles.other}`}
     >
       {CONSULTATION_MODE_LABELS[mode] || mode}
     </span>

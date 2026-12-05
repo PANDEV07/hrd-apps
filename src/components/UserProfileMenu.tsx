@@ -128,17 +128,17 @@ export function UserProfileMenu({
           }}
           aria-expanded={open}
           aria-haspopup="menu"
-          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg border transition cursor-pointer ${
+          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl border transition cursor-pointer ${
             open
-              ? "bg-slate-100 border-slate-300"
-              : "bg-slate-50/70 border-slate-200 hover:border-slate-300 hover:bg-slate-100/70"
+              ? "bg-indigo-50/70 border-indigo-400 ring-2 ring-indigo-500/20"
+              : "bg-slate-50 border-slate-200/80 hover:border-slate-300 hover:bg-slate-100/70"
           }`}
         >
           <div className="relative shrink-0">
-            <div className="w-7 h-7 rounded-md bg-[#132622] text-[#f4f1ea] font-semibold text-[11px] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-xs">
               {initials}
             </div>
-            <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-600 ring-2 ring-white dark:ring-slate-900" />
+            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
           </div>
           <div className="min-w-0 text-left leading-tight">
             <p className="text-xs font-bold text-slate-900 truncate max-w-[160px]">

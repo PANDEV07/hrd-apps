@@ -303,45 +303,41 @@ export function PoliciesSection({ user }: PoliciesSectionProps) {
 
   return (
     <div className="space-y-5">
-      {/* Editorial Handbook Masthead */}
-      <div className="rounded-xl bg-[#132622] border border-[#223d37] p-5 sm:p-6 text-[#f4f1ea]">
+      {/* Header Hero */}
+      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-6 text-white shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-lg bg-white/8 border border-white/12 flex items-center justify-center shrink-0">
-              <BookOpen className="w-5 h-5 text-[#c7a76c]" />
+            <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5 text-sky-300" />
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#a7bcb6]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-200">
                 Company Handbook &amp; Standards
               </p>
-              <h2 className="font-display text-2xl font-medium mt-0.5 text-[#faf8f3]">
+              <h2 className="text-lg sm:text-xl font-extrabold mt-0.5">
                 SOP &amp; Company Regulations (PP)
               </h2>
-              <p className="text-xs text-[#b9cbc5] mt-1 max-w-[58ch] leading-relaxed">
+              <p className="text-xs text-slate-300 mt-1 max-w-xl leading-relaxed">
                 {isHrdManager
-                  ? "HRD Manager mode: read, create, edit, attach PDF files, and publish official SOPs and Company Regulations directly here."
-                  : "Official Company Regulations (Peraturan Perusahaan) and department Standard Operating Procedures for all staff."}
+                  ? "HRD Manager mode: you can read, create, edit, attach PDF files, and publish official SOPs and Company Regulations directly here."
+                  : "Read official Company Regulations (Peraturan Perusahaan) and department Standard Operating Procedures anytime."}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <div className="grid grid-cols-2 gap-2">
-              <div className="bg-white/5 border border-white/10 rounded-lg px-3.5 py-2 text-center">
-                <p className="text-[10px] uppercase tracking-wider text-[#a7bcb6] font-semibold">
+              <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center">
+                <p className="text-[10px] uppercase tracking-wider text-emerald-200 font-semibold">
                   PP
                 </p>
-                <p className="font-mono text-lg font-semibold leading-tight tabular-nums text-[#faf8f3]">
-                  {ppCount}
-                </p>
+                <p className="text-lg font-extrabold leading-tight">{ppCount}</p>
               </div>
-              <div className="bg-white/5 border border-white/10 rounded-lg px-3.5 py-2 text-center">
-                <p className="text-[10px] uppercase tracking-wider text-[#a7bcb6] font-semibold">
+              <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center">
+                <p className="text-[10px] uppercase tracking-wider text-sky-200 font-semibold">
                   SOP
                 </p>
-                <p className="font-mono text-lg font-semibold leading-tight tabular-nums text-[#faf8f3]">
-                  {sopCount}
-                </p>
+                <p className="text-lg font-extrabold leading-tight">{sopCount}</p>
               </div>
             </div>
 
@@ -349,7 +345,7 @@ export function PoliciesSection({ user }: PoliciesSectionProps) {
               <button
                 type="button"
                 onClick={openCreateEditor}
-                className="bg-[#f4f1ea] text-[#132622] hover:bg-white font-semibold text-xs px-4 py-3 rounded-lg inline-flex items-center gap-1.5 transition cursor-pointer"
+                className="bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-xs px-4 py-3 rounded-xl shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Add SOP / PP

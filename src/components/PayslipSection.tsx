@@ -52,38 +52,36 @@ export function PayslipSection({ user, settings }: PayslipSectionProps) {
   return (
     <div className="space-y-6">
       {/* Salary Profile Summary */}
-      <div className="rounded-xl bg-[#132622] border border-[#223d37] p-6 text-[#f4f1ea]">
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-lg bg-white/8 border border-white/12 flex items-center justify-center shrink-0">
-              <Wallet className="w-5 h-5 text-[#c7a76c]" />
+            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
+              <Wallet className="w-6 h-6 text-emerald-300" />
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#a7bcb6]">
-                Compensation Ledger
+              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-200">
+                Compensation Overview
               </p>
-              <h2 className="font-display text-2xl font-medium mt-0.5 text-[#faf8f3]">
-                My Payslips
-              </h2>
+              <h2 className="text-xl font-extrabold mt-0.5">My Payslips</h2>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-            <div className="bg-white/5 rounded-lg px-4 py-2.5 border border-white/10">
-              <p className="text-[11px] text-[#a7bcb6]">Base Salary</p>
-              <p className="font-mono font-semibold text-sm mt-0.5 tabular-nums text-[#faf8f3]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+            <div className="bg-white/10 rounded-xl px-4 py-2.5 border border-white/10">
+              <p className="text-indigo-200">Base Salary</p>
+              <p className="font-extrabold text-sm mt-0.5">
                 {formatRupiah(user.base_salary)}
               </p>
             </div>
-            <div className="bg-white/5 rounded-lg px-4 py-2.5 border border-white/10">
-              <p className="text-[11px] text-[#a7bcb6]">Fixed Allowance</p>
-              <p className="font-mono font-semibold text-sm mt-0.5 tabular-nums text-[#faf8f3]">
+            <div className="bg-white/10 rounded-xl px-4 py-2.5 border border-white/10">
+              <p className="text-indigo-200">Fixed Allowance</p>
+              <p className="font-extrabold text-sm mt-0.5">
                 {formatRupiah(user.allowance)}
               </p>
             </div>
-            <div className="col-span-2 sm:col-span-1 bg-white/5 rounded-lg px-4 py-2.5 border border-white/10">
-              <p className="text-[11px] text-[#a7bcb6]">Overtime Rate</p>
-              <p className="font-mono font-semibold text-sm mt-0.5 tabular-nums text-[#faf8f3]">
+            <div className="col-span-2 sm:col-span-1 bg-white/10 rounded-xl px-4 py-2.5 border border-white/10">
+              <p className="text-indigo-200">Overtime Rate</p>
+              <p className="font-extrabold text-sm mt-0.5">
                 {formatRupiah(user.overtime_rate_per_hour)}/hr
               </p>
             </div>

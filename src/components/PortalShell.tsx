@@ -304,11 +304,11 @@ export function PortalShell() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 gap-3">
-        <div className="w-9 h-9 rounded-md bg-[#132622] text-[#f4f1ea] font-display text-lg font-semibold flex items-center justify-center">
-          N
+        <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center animate-pulse">
+          <Building2 className="w-5 h-5" />
         </div>
-        <p className="text-xs font-medium text-slate-500">
-          Loading workspace...
+        <p className="text-sm font-semibold text-slate-600">
+          Loading HR Portal...
         </p>
       </div>
     );
@@ -412,17 +412,17 @@ export function PortalShell() {
   return (
     <div className="min-h-screen bg-slate-50 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 sidebar-surface border-r border-slate-200 z-30">
-        <div className="px-4 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-2">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/80 z-30">
+        <div className="px-4 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-md bg-[#132622] text-[#f4f1ea] font-display text-base font-semibold flex items-center justify-center shrink-0">
-              N
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <Building2 className="w-4.5 h-4.5" />
             </div>
             <div className="min-w-0">
-              <p className="font-semibold text-[13px] text-slate-900 tracking-tight truncate">
+              <p className="font-extrabold text-sm text-slate-900 tracking-tight truncate">
                 NusantaraHR
               </p>
-              <p className="text-[11px] text-slate-500 truncate">
+              <p className="text-[11px] font-medium text-slate-500 truncate">
                 {session.settings?.company_name || "HR Portal"}
               </p>
             </div>
@@ -437,7 +437,7 @@ export function PortalShell() {
           </div>
         </div>
 
-        <nav className="flex-1 px-2.5 py-3.5 space-y-0.5 overflow-y-auto">
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -448,18 +448,12 @@ export function PortalShell() {
                 onMouseEnter={() => prefetchTabData(item.id)}
                 onFocus={() => prefetchTabData(item.id)}
                 onClick={() => handleNavigate(item.id)}
-                className={`relative w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-left whitespace-nowrap transition cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold text-left whitespace-nowrap transition cursor-pointer ${
                   active
-                    ? "bg-white text-slate-900 font-semibold border border-slate-200/90 shadow-2xs"
-                    : "text-slate-600 border border-transparent hover:bg-white/60 hover:text-slate-900"
+                    ? "bg-indigo-50 text-indigo-700"
+                    : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
                 }`}
               >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r bg-indigo-600"
-                  />
-                )}
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
@@ -469,7 +463,7 @@ export function PortalShell() {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge && item.badge > 0 ? (
-                  <span className="bg-amber-600 text-white font-mono tabular-nums text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0">
+                  <span className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0">
                     {item.badge}
                   </span>
                 ) : null}
@@ -477,12 +471,6 @@ export function PortalShell() {
             );
           })}
         </nav>
-
-        <div className="px-4 py-3 border-t border-slate-200/80">
-          <p className="font-mono text-[10px] text-slate-500 tabular-nums truncate">
-            {user.employee_code} · WITA (UTC+8)
-          </p>
-        </div>
       </aside>
 
       {/* Mobile Drawer */}
@@ -614,14 +602,14 @@ export function PortalShell() {
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
         {/* Desktop Top Bar with Clickable User Profile Dropdown on Top Right */}
-        <header className="no-print hidden lg:flex sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-6 py-2.5 items-center justify-between gap-4">
+        <header className="no-print hidden lg:flex sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-6 py-2.5 items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="font-display text-lg font-medium text-slate-900 leading-tight truncate">
+            <p className="text-sm font-extrabold text-slate-900 leading-tight truncate">
               {visibleNavItems.find((n) => n.id === activeTab)?.label ||
                 "Dashboard"}
             </p>
             <p className="text-[11px] text-slate-500 truncate">
-              {session.settings?.company_name || "NusantaraHR"} · {user.department}
+              {session.settings?.company_name || "NusantaraHR"} • {user.department}
             </p>
           </div>
 

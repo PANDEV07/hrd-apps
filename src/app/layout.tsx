@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NusantaraHR — WannaStay People Operations",
+  title: "NusantaraHR — Attendance, Leave & Payroll HR Portal",
   description:
-    "Internal HR operations portal for WannaStay Hospitality Group: attendance verification, leave & religious holidays, payroll payslips, SOP & company regulations, and confidential HR care.",
+    "Integrated corporate HR portal for GPS & camera attendance, leave, sick, early/late permission, overtime, attendance correction, and payroll payslips.",
 };
 
 export const viewport: Viewport = {
@@ -12,7 +12,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#164e44",
+  themeColor: "#4f46e5",
 };
 
 export default function RootLayout({
@@ -35,7 +35,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>
